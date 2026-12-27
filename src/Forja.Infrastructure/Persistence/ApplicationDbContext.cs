@@ -19,6 +19,11 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Student> Students => Set<Student>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Exercise> Exercises => Set<Exercise>();
+    public DbSet<WorkoutPlan> WorkoutPlans => Set<WorkoutPlan>();
+    public DbSet<WorkoutDay> WorkoutDays => Set<WorkoutDay>();
+    public DbSet<WorkoutExercise> WorkoutExercises => Set<WorkoutExercise>();
+    public DbSet<WorkoutSetLog> WorkoutSetLogs => Set<WorkoutSetLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,6 +36,24 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
             !_tenantContext.TenantId.HasValue || e.TenantId == _tenantContext.TenantId);
 
         modelBuilder.Entity<Payment>().HasQueryFilter(e =>
+            !_tenantContext.TenantId.HasValue || e.TenantId == _tenantContext.TenantId);
+
+        // Global catalog (TenantId null) + custom exercises of the current tenant.
+        modelBuilder.Entity<Exercise>().HasQueryFilter(e =>
+            !_tenantContext.TenantId.HasValue
+            || e.TenantId == null
+            || e.TenantId == _tenantContext.TenantId);
+
+        modelBuilder.Entity<WorkoutPlan>().HasQueryFilter(e =>
+            !_tenantContext.TenantId.HasValue || e.TenantId == _tenantContext.TenantId);
+
+        modelBuilder.Entity<WorkoutDay>().HasQueryFilter(e =>
+            !_tenantContext.TenantId.HasValue || e.TenantId == _tenantContext.TenantId);
+
+        modelBuilder.Entity<WorkoutExercise>().HasQueryFilter(e =>
+            !_tenantContext.TenantId.HasValue || e.TenantId == _tenantContext.TenantId);
+
+        modelBuilder.Entity<WorkoutSetLog>().HasQueryFilter(e =>
             !_tenantContext.TenantId.HasValue || e.TenantId == _tenantContext.TenantId);
 
         base.OnModelCreating(modelBuilder);

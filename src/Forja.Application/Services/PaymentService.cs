@@ -28,7 +28,8 @@ public class PaymentService
         }
 
         var tenantId = RequireTenantId();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var tenant = await _db.Tenants.IgnoreQueryFilters().FirstAsync(t => t.Id == tenantId, ct);
+        var today = TenantTimeHelper.TodayInTimeZone(tenant.TimeZoneId);
 
         var activeStudents = await _db.Students
             .Where(s => s.IsActive)
@@ -40,7 +41,6 @@ public class PaymentService
             .ToListAsync(ct);
         var existingSet = existingKeys.ToHashSet();
 
-        var tenant = await _db.Tenants.IgnoreQueryFilters().FirstAsync(t => t.Id == tenantId, ct);
         var created = 0;
         var skipped = 0;
 
@@ -80,8 +80,8 @@ public class PaymentService
         PaymentStatus? status,
         CancellationToken ct = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var tenant = await GetCurrentTenantAsync(ct);
+        var today = TenantTimeHelper.TodayInTimeZone(tenant.TimeZoneId);
 
         var query = _db.Payments.Include(p => p.Student).AsQueryable();
 

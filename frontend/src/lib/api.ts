@@ -1,12 +1,22 @@
 import type {
   AuthUser,
   BirthdaysResponse,
+  BodySide,
   DashboardSummary,
+  Exercise,
   Payment,
   PaymentMethod,
   PaymentStatus,
   PaymentSummary,
   Student,
+  UpsertExercisePayload,
+  UpsertWorkoutPlanPayload,
+  VideoStatus,
+  WorkoutHistory,
+  WorkoutPlan,
+  WorkoutPlanSummary,
+  WorkoutSetLog,
+  SetDifficulty,
 } from '../types'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? ''
@@ -15,7 +25,9 @@ type ApiError = { message?: string }
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const headers = new Headers(options.headers)
-  headers.set('Content-Type', 'application/json')
+  if (!(options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json')
+  }
   if (token) {
     headers.set('Authorization', `Bearer ${token}`)
   }
@@ -37,6 +49,12 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
   }
 
   return (await response.json()) as T
+}
+
+export function mediaUrl(path?: string | null): string | undefined {
+  if (!path) return undefined
+  if (path.startsWith('http://') || path.startsWith('https://')) return path
+  return `${API_BASE}${path}`
 }
 
 export const api = {
@@ -111,4 +129,64 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ paymentMethod, notes }) },
       token,
     ),
+
+  listExercises: (token: string, opts?: { muscleGroup?: string; bodySide?: BodySide | ''; search?: string }) => {
+    const params = new URLSearchParams()
+    if (opts?.muscleGroup) params.set('muscleGroup', opts.muscleGroup)
+    if (opts?.bodySide) params.set('bodySide', opts.bodySide)
+    if (opts?.search) params.set('search', opts.search)
+    const qs = params.toString()
+    return request<Exercise[]>(`/api/exercises${qs ? `?${qs}` : ''}`, {}, token)
+  },
+
+  getExercise: (token: string, id: string) => request<Exercise>(`/api/exercises/${id}`, {}, token),
+
+  createExercise: (token: string, payload: UpsertExercisePayload) =>
+    request<Exercise>('/api/exercises', { method: 'POST', body: JSON.stringify(payload) }, token),
+
+  updateExercise: (token: string, id: string, payload: UpsertExercisePayload) =>
+    request<Exercise>(`/api/exercises/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token),
+
+  updateExerciseVideo: (
+    token: string,
+    id: string,
+    payload: { videoUrl?: string | null; videoStatus: VideoStatus; thumbnailUrl?: string | null },
+  ) => request<Exercise>(`/api/exercises/${id}/video`, { method: 'PUT', body: JSON.stringify(payload) }, token),
+
+  uploadExerciseVideo: (token: string, id: string, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return request<Exercise>(`/api/exercises/${id}/upload-video`, { method: 'POST', body: form }, token)
+  },
+
+  deleteExercise: (token: string, id: string) =>
+    request<void>(`/api/exercises/${id}`, { method: 'DELETE' }, token),
+
+  listWorkoutPlans: (token: string, studentId?: string) => {
+    const params = new URLSearchParams()
+    if (studentId) params.set('studentId', studentId)
+    const qs = params.toString()
+    return request<WorkoutPlanSummary[]>(`/api/workouts/plans${qs ? `?${qs}` : ''}`, {}, token)
+  },
+
+  getWorkoutPlan: (token: string, id: string) =>
+    request<WorkoutPlan>(`/api/workouts/plans/${id}`, {}, token),
+
+  createWorkoutPlan: (token: string, payload: UpsertWorkoutPlanPayload) =>
+    request<WorkoutPlan>('/api/workouts/plans', { method: 'POST', body: JSON.stringify(payload) }, token),
+
+  updateWorkoutPlan: (token: string, id: string, payload: UpsertWorkoutPlanPayload) =>
+    request<WorkoutPlan>(`/api/workouts/plans/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token),
+
+  deleteWorkoutPlan: (token: string, id: string) =>
+    request<void>(`/api/workouts/plans/${id}`, { method: 'DELETE' }, token),
+
+  myActiveWorkout: (token: string) => request<WorkoutPlan>('/api/workouts/me/active', {}, token),
+
+  myWorkoutHistory: (token: string) => request<WorkoutHistory>('/api/workouts/me/history', {}, token),
+
+  logMySet: (
+    token: string,
+    payload: { exerciseId: string; workoutExerciseId?: string | null; reps: number; weightKg: number; difficulty: SetDifficulty },
+  ) => request<WorkoutSetLog>('/api/workouts/me/sets', { method: 'POST', body: JSON.stringify(payload) }, token),
 }

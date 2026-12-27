@@ -19,4 +19,6 @@ public class Student : BaseEntity, ITenantScoped
 
     public User? User { get; set; }
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
+    public ICollection<WorkoutPlan> WorkoutPlans { get; set; } = new List<WorkoutPlan>();
+    public ICollection<WorkoutSetLog> SetLogs { get; set; } = new List<WorkoutSetLog>();
 }

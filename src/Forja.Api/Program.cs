@@ -1,6 +1,7 @@
 using Forja.Api.Middleware;
 using Forja.Infrastructure;
 using Forja.Infrastructure.Seeding;
+using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,6 +27,10 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+var mediaRoot = Path.Combine(app.Environment.ContentRootPath, "media");
+Directory.CreateDirectory(mediaRoot);
+Directory.CreateDirectory(Path.Combine(mediaRoot, "exercises"));
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -33,11 +38,16 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("Frontend");
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(mediaRoot),
+    RequestPath = "/media"
+});
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "forja-api" }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "forja-api", framework = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription }));
 
 await DemoDataSeeder.SeedAsync(app.Services, app.Environment, app.Configuration);
 

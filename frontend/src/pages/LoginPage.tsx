@@ -5,11 +5,13 @@ import { BrandMark } from '../components/BrandMark'
 import { Button, Field, Input, Panel } from '../components/ui'
 import { useAuth } from '../auth/AuthContext'
 
+const isDev = import.meta.env.DEV
+
 export function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('laelia@forja.app')
-  const [password, setPassword] = useState('Forja@123')
+  const [email, setEmail] = useState(isDev ? 'laelia@forja.app' : '')
+  const [password, setPassword] = useState(isDev ? 'Forja@123' : '')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -66,9 +68,11 @@ export function LoginPage() {
           Criar conta de personal
         </Link>
       </p>
-      <p className="mt-3 text-center text-xs text-muted">
-        Demo: laelia@forja.app / Forja@123 · aluno: ana.souza@email.com / Aluno@123
-      </p>
+      {isDev ? (
+        <p className="mt-3 text-center text-xs text-muted">
+          Demo: laelia@forja.app / Forja@123 · aluno: ana.souza@email.com / Aluno@123
+        </p>
+      ) : null}
     </div>
   )
 }

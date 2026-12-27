@@ -32,7 +32,7 @@ services:
       Jwt__Audience: ${JWT_AUDIENCE:-Forja}
       Jwt__ExpirationHours: ${JWT_EXPIRATION_HOURS:-12}
       Cors__Origins__0: ${CORS_ORIGIN:-http://localhost:8080}
-      Seed__Enabled: ${SEED_ENABLED:-true}
+      Seed__DemoData: ${SEED_DEMO_DATA:-false}
       Seed__PersonalEmail: ${SEED_PERSONAL_EMAIL:-laelia@forja.app}
       Seed__PersonalPassword: ${SEED_PERSONAL_PASSWORD:-Forja@123}
       Seed__StudentPassword: ${SEED_STUDENT_PASSWORD:-Aluno@123}

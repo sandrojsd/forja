@@ -4,12 +4,16 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { PersonalLayout } from './layouts/PersonalLayout'
 import { StudentLayout } from './layouts/StudentLayout'
 import { DashboardPage } from './pages/DashboardPage'
+import { ExercisesPage } from './pages/ExercisesPage'
 import { LoginPage } from './pages/LoginPage'
 import { PaymentsPage } from './pages/PaymentsPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { StudentsPage } from './pages/StudentsPage'
+import { WorkoutsPage } from './pages/WorkoutsPage'
+import { HistoryPage } from './pages/student/HistoryPage'
+import { MuscleMapPage } from './pages/student/MuscleMapPage'
 import { StudentHomePage } from './pages/student/StudentHomePage'
-import { StudentPlaceholderPage } from './pages/student/StudentPlaceholderPage'
+import { TodayWorkoutPage } from './pages/student/TodayWorkoutPage'
 
 function HomeRedirect() {
   const { user, loading } = useAuth()
@@ -37,6 +41,8 @@ export default function App() {
           <Route index element={<DashboardPage />} />
           <Route path="alunos" element={<StudentsPage />} />
           <Route path="pagamentos" element={<PaymentsPage />} />
+          <Route path="exercicios" element={<ExercisesPage />} />
+          <Route path="treinos" element={<WorkoutsPage />} />
         </Route>
 
         <Route
@@ -48,9 +54,9 @@ export default function App() {
           }
         >
           <Route index element={<StudentHomePage />} />
-          <Route path="mapa" element={<StudentPlaceholderPage title="Mapa muscular" />} />
-          <Route path="treino" element={<StudentPlaceholderPage title="Treino de hoje" />} />
-          <Route path="historico" element={<StudentPlaceholderPage title="Histórico" />} />
+          <Route path="mapa" element={<MuscleMapPage />} />
+          <Route path="treino" element={<TodayWorkoutPage />} />
+          <Route path="historico" element={<HistoryPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

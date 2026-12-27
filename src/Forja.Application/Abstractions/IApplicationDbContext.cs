@@ -9,5 +9,10 @@ public interface IApplicationDbContext
     DbSet<User> Users { get; }
     DbSet<Student> Students { get; }
     DbSet<Payment> Payments { get; }
+    DbSet<Exercise> Exercises { get; }
+    DbSet<WorkoutPlan> WorkoutPlans { get; }
+    DbSet<WorkoutDay> WorkoutDays { get; }
+    DbSet<WorkoutExercise> WorkoutExercises { get; }
+    DbSet<WorkoutSetLog> WorkoutSetLogs { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -15,5 +15,6 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.HasIndex(x => x.Slug).IsUnique();
         builder.Property(x => x.PrimaryColor).HasMaxLength(20).IsRequired();
         builder.Property(x => x.LogoUrl).HasMaxLength(500);
+        builder.Property(x => x.TimeZoneId).HasMaxLength(100).IsRequired().HasDefaultValue("America/Sao_Paulo");
     }
 }
