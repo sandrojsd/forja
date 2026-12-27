@@ -11,6 +11,8 @@ public static class DependencyInjection
         services.AddScoped<StudentService>();
         services.AddScoped<PaymentService>();
         services.AddScoped<DashboardService>();
+        services.AddScoped<ExerciseService>();
+        services.AddScoped<WorkoutService>();
         return services;
     }
 }

@@ -24,7 +24,8 @@ public class DashboardService
 
     public async Task<DashboardSummaryDto> GetSummaryAsync(CancellationToken ct = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var tenant = await GetCurrentTenantAsync(ct);
+        var today = TenantTimeHelper.TodayInTimeZone(tenant.TimeZoneId);
         var activeStudents = await _db.Students.CountAsync(s => s.IsActive, ct);
         var summary = await _paymentService.GetSummaryAsync(today.Year, today.Month, ct);
         var birthdays = await GetBirthdaysAsync(ct);
@@ -41,9 +42,8 @@ public class DashboardService
 
     public async Task<BirthdaysResponse> GetBirthdaysAsync(CancellationToken ct = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("Tenant não resolvido.");
-        var tenant = await _db.Tenants.IgnoreQueryFilters().FirstAsync(t => t.Id == tenantId, ct);
+        var tenant = await GetCurrentTenantAsync(ct);
+        var today = TenantTimeHelper.TodayInTimeZone(tenant.TimeZoneId);
 
         var students = await _db.Students
             .Where(s => s.IsActive)
@@ -77,5 +77,11 @@ public class DashboardService
             .ToList();
 
         return new BirthdaysResponse(todayList, next7, month);
+    }
+
+    private async Task<Domain.Entities.Tenant> GetCurrentTenantAsync(CancellationToken ct)
+    {
+        var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("Tenant não resolvido.");
+        return await _db.Tenants.IgnoreQueryFilters().FirstAsync(t => t.Id == tenantId, ct);
     }
 }

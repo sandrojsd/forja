@@ -28,6 +28,7 @@ public static class TestHelpers
             Name = name,
             Slug = slug,
             PrimaryColor = "#E85D04",
+            TimeZoneId = "America/Sao_Paulo",
             IsActive = true
         };
 

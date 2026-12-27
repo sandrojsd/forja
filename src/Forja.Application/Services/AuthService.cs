@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Forja.Application.Abstractions;
+using Forja.Application.Common;
 using Forja.Application.DTOs;
 using Forja.Domain.Entities;
 using Forja.Domain.Enums;
@@ -48,6 +49,7 @@ public class AuthService
             Name = request.TenantName.Trim(),
             Slug = slug,
             PrimaryColor = string.IsNullOrWhiteSpace(request.PrimaryColor) ? "#E85D04" : request.PrimaryColor.Trim(),
+            TimeZoneId = TenantTimeHelper.DefaultTimeZoneId,
             IsActive = true
         };
 

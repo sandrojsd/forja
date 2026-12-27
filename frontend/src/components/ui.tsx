@@ -86,6 +86,8 @@ export function StatusBadge({ status }: { status: string }) {
     Atrasado: 'bg-rose-50 text-rose-700 border-rose-200',
     Ativo: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     Inativo: 'bg-stone-100 text-stone-600 border-stone-200',
+    Aprovado: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    'Em revisão': 'bg-amber-50 text-amber-800 border-amber-200',
   }
   return (
     <span className={`inline-flex rounded-lg border px-2 py-0.5 text-xs font-600 ${map[status] ?? 'bg-stone-50 text-stone-600 border-stone-200'}`}>
