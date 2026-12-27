@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
+import { branding } from '../../lib/branding'
 import { Panel } from '../../components/ui'
+import { whatsAppUrl } from '../../lib/format'
 
 const links = [
   { to: '/aluno/mapa', title: 'Mapa muscular', desc: 'Explore grupos musculares e abra exercícios com vídeo e registro de série.' },
@@ -10,13 +12,13 @@ const links = [
 
 export function StudentHomePage() {
   const { user, studentProfile } = useAuth()
-  const accent = user?.primaryColor || '#E85D04'
+  const accent = branding(user).accent
 
   return (
     <div className="space-y-4">
       <Panel>
         <p className="text-xs font-700 uppercase tracking-wide" style={{ color: accent }}>
-          {user?.tenantName}
+          {branding(user).brandName}
         </p>
         <h1 className="mt-1 font-display text-3xl font-800 tracking-tight">
           Olá, {studentProfile?.fullName?.split(' ')[0] || user?.fullName}
@@ -27,6 +29,16 @@ export function StudentHomePage() {
             : 'Seu portal de treino está pronto.'}
           {studentProfile?.planName ? ` · Plano ${studentProfile.planName}` : ''}
         </p>
+        {user?.whatsAppNumber ? (
+          <a
+            className="mt-4 inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-600 text-emerald-800 transition hover:bg-emerald-100"
+            href={whatsAppUrl(user.whatsAppNumber, `Olá! Sou ${user.fullName} e gostaria de falar sobre meu treino.`)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Falar com a personal no WhatsApp
+          </a>
+        ) : null}
       </Panel>
 
       <div className="space-y-3">

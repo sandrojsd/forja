@@ -10,3 +10,7 @@ frontend/dist/
 TestResults/
 .vs/
 .idea/
+
+# Dados locais que não entram na imagem
+media/
+backups/

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
+import { branding } from '../../lib/branding'
 import { ExerciseDetailModal, type ModalExercise } from '../../components/ExerciseDetailModal'
 import { EmptyState, Panel } from '../../components/ui'
 import { api } from '../../lib/api'
@@ -7,7 +8,7 @@ import type { WorkoutPlan } from '../../types'
 
 export function TodayWorkoutPage() {
   const { user } = useAuth()
-  const accent = user?.primaryColor || '#E85D04'
+  const accent = branding(user).accent
   const [plan, setPlan] = useState<WorkoutPlan | null>(null)
   const [dayIndex, setDayIndex] = useState(0)
   const [active, setActive] = useState<ModalExercise | null>(null)
@@ -81,6 +82,7 @@ export function TodayWorkoutPage() {
                     loadHint: ex.loadHint,
                     sets: ex.sets,
                     reps: ex.reps,
+                    restSeconds: ex.restSeconds,
                   })
                 }
               >

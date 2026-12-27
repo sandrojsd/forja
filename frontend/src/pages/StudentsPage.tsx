@@ -1,6 +1,8 @@
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
+import { StudentProgressDrawer } from '../components/StudentProgressDrawer'
+import { WhatsAppInvite } from '../components/WhatsAppInvite'
 import { Button, EmptyState, Field, Input, PageHeader, Panel, Select, StatusBadge, TextArea } from '../components/ui'
 import { api } from '../lib/api'
 import { formatBRL, formatDate } from '../lib/format'
@@ -28,6 +30,8 @@ export function StudentsPage() {
   const [form, setForm] = useState(emptyForm)
   const [showForm, setShowForm] = useState(false)
   const [portal, setPortal] = useState<{ id: string; email: string; password: string } | null>(null)
+  const [progressStudent, setProgressStudent] = useState<Student | null>(null)
+  const [defaultFee, setDefaultFee] = useState<number | null>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
@@ -42,9 +46,18 @@ export function StudentsPage() {
     void load().catch((err) => setError(err instanceof Error ? err.message : 'Erro ao listar alunos'))
   }, [user?.token, filter])
 
+  useEffect(() => {
+    if (!user?.token) return
+    // Only prefills the create form, so a failure keeps the built-in fee.
+    void api
+      .getTenantSettings(user.token)
+      .then((settings) => setDefaultFee(settings.defaultMonthlyFee ?? null))
+      .catch(() => undefined)
+  }, [user?.token])
+
   const openCreate = () => {
     setEditing(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm, monthlyFee: defaultFee ?? emptyForm.monthlyFee })
     setShowForm(true)
   }
 
@@ -254,8 +267,16 @@ export function StudentsPage() {
                     WhatsApp {student.whatsApp} · Nasc. {formatDate(student.birthDate)}
                   </p>
                   {student.goal ? <p className="mt-1 text-sm">Objetivo: {student.goal}</p> : null}
+                  {student.isActive && student.hasPortalAccess && student.email ? (
+                    <div className="mt-3">
+                      <WhatsAppInvite student={student} />
+                    </div>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" onClick={() => setProgressStudent(student)}>
+                    Progresso
+                  </Button>
                   <Button variant="secondary" onClick={() => openEdit(student)}>
                     Editar
                   </Button>
@@ -286,6 +307,10 @@ export function StudentsPage() {
           ))}
         </div>
       )}
+
+      {progressStudent ? (
+        <StudentProgressDrawer student={progressStudent} onClose={() => setProgressStudent(null)} />
+      ) : null}
     </div>
   )
 }

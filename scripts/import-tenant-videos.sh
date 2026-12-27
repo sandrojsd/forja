@@ -11,6 +11,8 @@
 #
 # Arquivos esperados: <exercise-slug>.mp4
 # Ex.: agachamento-livre.mp4, rosca-direta-com-barra.mp4, supino-reto-com-barra.mp4
+# Aliases aceitos: rosca-direta-halteres.mp4 → rosca-direta-com-halteres
+#                  supino-reto-halteres.mp4  → supino-reto-com-halteres
 set -euo pipefail
 
 API="http://localhost:5080"
@@ -86,6 +88,31 @@ def slugify(value: str) -> str:
     return value or "item"
 
 by_slug = {slugify(e["name"]): e for e in exercises}
+
+# Aliases comuns dos arquivos piloto (Downloads/forja-videos) → slug canônico do catálogo.
+SLUG_ALIASES = {
+    "rosca-direta-halteres": "rosca-direta-com-halteres",
+    "rosca-direta-haltere": "rosca-direta-com-halteres",
+    "supino-reto-halteres": "supino-reto-com-halteres",
+    "supino-reto-haltere": "supino-reto-com-halteres",
+}
+
+# Fallback genérico: ignora conectivos ("com", "de", "no") quando não há ambiguidade.
+def loose(slug: str) -> str:
+    return "-".join(p for p in slug.split("-") if p not in {"com", "de", "no", "na"})
+
+by_loose = {}
+for key, item in by_slug.items():
+    by_loose.setdefault(loose(key), []).append(item)
+
+def resolve(slug: str):
+    canonical = SLUG_ALIASES.get(slug, slug)
+    found = by_slug.get(slug) or by_slug.get(canonical)
+    if found:
+        return found
+    candidates = by_loose.get(loose(slug), [])
+    return candidates[0] if len(candidates) == 1 else None
+
 files = []
 seen = set()
 for path in sorted(video_dir.glob("*.mp4")) + sorted(video_dir.glob("*.MP4")):
@@ -102,7 +129,7 @@ if not files:
 ok = 0
 for path in files:
     slug = slugify(path.stem)
-    exercise = by_slug.get(slug) or by_slug.get(path.stem.lower())
+    exercise = resolve(slug) or by_slug.get(path.stem.lower())
     if not exercise:
         print(f"SKIP  {path.name} — exercício não encontrado (slug={slug})")
         continue

@@ -11,10 +11,12 @@ namespace Forja.Api.Controllers;
 public class StudentsController : ControllerBase
 {
     private readonly StudentService _studentService;
+    private readonly WorkoutService _workouts;
 
-    public StudentsController(StudentService studentService)
+    public StudentsController(StudentService studentService, WorkoutService workouts)
     {
         _studentService = studentService;
+        _workouts = workouts;
     }
 
     [HttpGet]
@@ -87,6 +89,20 @@ public class StudentsController : ControllerBase
         catch (InvalidOperationException ex)
         {
             return Conflict(new { message = ex.Message });
+        }
+    }
+
+    [HttpGet("{studentId:guid}/progress")]
+    public async Task<ActionResult<StudentProgressSummaryDto>> GetProgress(Guid studentId, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _workouts.GetStudentProgressSummaryAsync(studentId, ct));
+        }
+        catch (ArgumentException ex)
+        {
+            // Query filters hide cross-tenant students → treat as not found.
+            return NotFound(new { message = ex.Message });
         }
     }
 }

@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { BrandMark } from '../components/BrandMark'
 import { Button } from '../components/ui'
 import { useAuth } from '../auth/AuthContext'
+import { accentStyle, branding } from '../lib/branding'
 
 const links = [
   { to: '/aluno', label: 'Início', end: true },
@@ -13,21 +14,16 @@ const links = [
 export function StudentLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const accent = user?.primaryColor || '#E85D04'
+  const { accent, brandName } = branding(user)
 
   return (
-    <div className="min-h-screen pb-24" style={{ ['--tenant-accent' as string]: accent }}>
+    <div className="min-h-screen pb-24" style={accentStyle(accent)}>
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl font-display text-sm font-800 text-white"
-              style={{ background: accent }}
-            >
-              {user?.tenantName?.charAt(0) ?? 'F'}
-            </div>
-            <div>
-              <p className="font-display text-base font-800 leading-none">{user?.tenantName}</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <BrandMark size="sm" name={brandName} logoUrl={user?.logoUrl} />
+            <div className="min-w-0">
+              <p className="truncate font-display text-base font-800 leading-tight">{brandName}</p>
               <p className="mt-0.5 text-xs text-muted">Área do aluno · Forja</p>
             </div>
           </div>

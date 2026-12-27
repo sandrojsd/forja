@@ -48,8 +48,11 @@ public static class DemoDataSeeder
         {
             Name = "Laélia Trindade Personal",
             Slug = tenantSlug,
-            PrimaryColor = "#E85D04",
+            BrandName = "Laélia Trindade Personal",
+            AccentColor = "#E85D04",
             TimeZoneId = "America/Porto_Velho",
+            WhatsAppNumber = "69999999999",
+            DefaultMonthlyFee = 250m,
             IsActive = true
         };
 
@@ -150,15 +153,11 @@ public static class DemoDataSeeder
 
     private static async Task EnsureGlobalExerciseCatalogAsync(ApplicationDbContext db, ILogger logger)
     {
-        if (await db.Exercises.IgnoreQueryFilters().AnyAsync(e => e.TenantId == null))
+        var added = await ExerciseCatalogSeeder.EnsureGlobalCatalogAsync(db);
+        if (added > 0)
         {
-            return;
+            logger.LogInformation("Catálogo global de exercícios atualizado: +{Count} itens.", added);
         }
-
-        var catalog = ExerciseCatalogSeeder.CreateGlobalCatalog();
-        db.Exercises.AddRange(catalog);
-        await db.SaveChangesAsync();
-        logger.LogInformation("Catálogo global de exercícios seedado: {Count} itens.", catalog.Count);
     }
 
     private static async Task EnsureDemoWorkoutAsync(ApplicationDbContext db, string tenantSlug, ILogger logger)

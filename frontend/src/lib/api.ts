@@ -17,6 +17,10 @@ import type {
   WorkoutPlanSummary,
   WorkoutSetLog,
   SetDifficulty,
+  ExerciseProgressDetail,
+  StudentProgress,
+  TenantSettings,
+  UpdateTenantSettingsPayload,
 } from '../types'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? ''
@@ -193,4 +197,21 @@ export const api = {
     token: string,
     payload: { exerciseId: string; workoutExerciseId?: string | null; reps: number; weightKg: number; difficulty: SetDifficulty },
   ) => request<WorkoutSetLog>('/api/workouts/me/sets', { method: 'POST', body: JSON.stringify(payload) }, token),
+
+  studentExerciseProgress: (token: string, exerciseId: string) =>
+    request<ExerciseProgressDetail>(`/api/student/exercises/${exerciseId}/progress`, {}, token),
+
+  studentProgress: (token: string, studentId: string) =>
+    request<StudentProgress>(`/api/students/${studentId}/progress`, {}, token),
+
+  getTenantSettings: (token: string) => request<TenantSettings>('/api/tenant/settings', {}, token),
+
+  updateTenantSettings: (token: string, payload: UpdateTenantSettingsPayload) =>
+    request<TenantSettings>('/api/tenant/settings', { method: 'PUT', body: JSON.stringify(payload) }, token),
+
+  uploadTenantLogo: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return request<TenantSettings>('/api/tenant/logo', { method: 'POST', body: form }, token)
+  },
 }

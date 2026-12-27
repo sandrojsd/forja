@@ -1,10 +1,39 @@
+using Forja.Application.Common;
 using Forja.Domain.Entities;
 using Forja.Domain.Enums;
+using Forja.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Forja.Infrastructure.Seeding;
 
 public static class ExerciseCatalogSeeder
 {
+    /// <summary>
+    /// Insere apenas os exercícios globais ainda ausentes (comparação por slug),
+    /// sem duplicar nem alterar os já existentes. Retorna a quantidade inserida.
+    /// </summary>
+    public static async Task<int> EnsureGlobalCatalogAsync(ApplicationDbContext db, CancellationToken ct = default)
+    {
+        var existing = await db.Exercises.IgnoreQueryFilters()
+            .Where(e => e.TenantId == null)
+            .Select(e => e.Name)
+            .ToListAsync(ct);
+
+        var known = existing.Select(SlugHelper.ToSlug).ToHashSet(StringComparer.Ordinal);
+        var missing = CreateGlobalCatalog()
+            .Where(e => known.Add(SlugHelper.ToSlug(e.Name)))
+            .ToList();
+
+        if (missing.Count == 0)
+        {
+            return 0;
+        }
+
+        db.Exercises.AddRange(missing);
+        await db.SaveChangesAsync(ct);
+        return missing.Count;
+    }
+
     public static IReadOnlyList<Exercise> CreateGlobalCatalog()
     {
         Exercise E(
@@ -48,6 +77,9 @@ public static class ExerciseCatalogSeeder
             E("Supino reto com barra", "Peito", "Peitoral médio", BodySide.Front,
                 "Deite no banco, desça a barra até o peito com controle e empurre até quase estender os cotovelos.",
                 "Mantenha as escápulas retraídas e os pés firmes no chão.", "Barra com anilhas"),
+            E("Supino reto com halteres", "Peito", "Peitoral médio", BodySide.Front,
+                "Deite no banco reto, desça os halteres ao lado do peito com controle e empurre até quase estender os cotovelos.",
+                "Mantenha os punhos firmes e os ombros estáveis no banco.", "Halteres moderados"),
             E("Supino inclinado com halteres", "Peito", "Peitoral superior", BodySide.Front,
                 "No banco inclinado, desça os halteres ao lado do peito e empurre para cima em trajetória ligeiramente convergente.",
                 "Não encoste os halteres no topo; mantenha tensão contínua.", "Halteres moderados"),
@@ -61,6 +93,9 @@ public static class ExerciseCatalogSeeder
             E("Rosca direta com barra", "Bíceps", "Cabeça longa", BodySide.Front,
                 "Cotovelos fixos ao lado do corpo, flexione os cotovelos elevando a barra e desça sem balanço.",
                 "Não mova o tronco para impulsionar a carga.", "Barra W ou reta"),
+            E("Rosca direta com halteres", "Bíceps", "Cabeça longa", BodySide.Front,
+                "Cotovelos fixos ao lado do corpo, flexione os cotovelos elevando os halteres e desça sem balanço.",
+                "Evite balançar o tronco; controle a descida.", "Halteres moderados"),
             E("Rosca alternada com halteres", "Bíceps", "Cabeça curta", BodySide.Front,
                 "Alterne a flexão de cada braço com leve rotação do punho no topo do movimento.",
                 "Controle a descida em 2–3 segundos.", "Halteres moderados"),
