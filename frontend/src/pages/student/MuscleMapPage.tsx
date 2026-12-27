@@ -73,7 +73,7 @@ export function MuscleMapPage() {
       {error ? <p className="text-sm text-forge-700">{error}</p> : null}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div className="relative">
+        <div className="space-y-3">
           <Panel className="overflow-hidden">
             <BodyMapSvg
               side={side}
@@ -84,7 +84,7 @@ export function MuscleMapPage() {
           </Panel>
 
           {selected ? (
-            <div className="mt-3 rounded-2xl border border-line bg-white p-4 shadow-sm lg:absolute lg:bottom-4 lg:left-4 lg:mt-0 lg:max-w-[240px]">
+            <div className="rounded-2xl border border-line bg-white p-4 shadow-sm">
               <p className="font-display text-lg font-800" style={{ color: accent }}>
                 {selected}
               </p>
