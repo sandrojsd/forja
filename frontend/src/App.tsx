@@ -5,6 +5,7 @@ import { PersonalLayout } from './layouts/PersonalLayout'
 import { StudentLayout } from './layouts/StudentLayout'
 import { DashboardPage } from './pages/DashboardPage'
 import { ExercisesPage } from './pages/ExercisesPage'
+import { ExerciseVideosPage } from './pages/ExerciseVideosPage'
 import { LoginPage } from './pages/LoginPage'
 import { PaymentsPage } from './pages/PaymentsPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="alunos" element={<StudentsPage />} />
           <Route path="pagamentos" element={<PaymentsPage />} />
           <Route path="exercicios" element={<ExercisesPage />} />
+          <Route path="videos" element={<ExerciseVideosPage />} />
           <Route path="treinos" element={<WorkoutsPage />} />
         </Route>
 

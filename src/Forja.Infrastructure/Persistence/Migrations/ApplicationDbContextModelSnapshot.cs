@@ -17,7 +17,7 @@ namespace Forja.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.1")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -247,6 +247,49 @@ namespace Forja.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("tenants", (string)null);
+                });
+
+            modelBuilder.Entity("Forja.Domain.Entities.TenantExerciseOverride", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ExerciseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ThumbnailUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("VideoStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("VideoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExerciseId");
+
+                    b.HasIndex("TenantId", "ExerciseId")
+                        .IsUnique();
+
+                    b.ToTable("tenant_exercise_overrides", (string)null);
                 });
 
             modelBuilder.Entity("Forja.Domain.Entities.User", b =>
@@ -522,6 +565,25 @@ namespace Forja.Infrastructure.Persistence.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("Forja.Domain.Entities.TenantExerciseOverride", b =>
+                {
+                    b.HasOne("Forja.Domain.Entities.Exercise", "Exercise")
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Forja.Domain.Entities.Tenant", "Tenant")
+                        .WithMany("ExerciseOverrides")
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Exercise");
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("Forja.Domain.Entities.User", b =>
                 {
                     b.HasOne("Forja.Domain.Entities.Student", "Student")
@@ -652,6 +714,8 @@ namespace Forja.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Forja.Domain.Entities.Tenant", b =>
                 {
+                    b.Navigation("ExerciseOverrides");
+
                     b.Navigation("Exercises");
 
                     b.Navigation("Payments");

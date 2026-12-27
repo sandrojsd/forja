@@ -4,11 +4,12 @@ import { Button } from '../components/ui'
 import { useAuth } from '../auth/AuthContext'
 
 const links = [
-  { to: '/app', label: 'Dashboard', end: true },
-  { to: '/app/alunos', label: 'Alunos' },
-  { to: '/app/pagamentos', label: 'Pagamentos' },
-  { to: '/app/exercicios', label: 'Exercícios' },
-  { to: '/app/treinos', label: 'Treinos' },
+  { to: '/app', label: 'Dashboard', end: true, short: 'Home' },
+  { to: '/app/alunos', label: 'Alunos', short: 'Alunos' },
+  { to: '/app/pagamentos', label: 'Pagamentos', short: '$$' },
+  { to: '/app/exercicios', label: 'Exercícios', short: 'Exerc.' },
+  { to: '/app/videos', label: 'Vídeos', short: 'Vídeos' },
+  { to: '/app/treinos', label: 'Treinos', short: 'Treinos' },
 ]
 
 export function PersonalLayout() {
@@ -62,17 +63,17 @@ export function PersonalLayout() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur lg:hidden">
-        <div className="grid grid-cols-5 gap-0.5 px-1 py-2">
+        <div className="grid grid-cols-6 gap-0.5 px-1 py-2">
           {links.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `rounded-xl px-1 py-2.5 text-center text-[10px] font-700 leading-tight sm:text-xs ${isActive ? 'bg-forge-100 text-forge-700' : 'text-muted'}`
+                `rounded-xl px-0.5 py-2.5 text-center text-[10px] font-700 leading-tight sm:text-xs ${isActive ? 'bg-forge-100 text-forge-700' : 'text-muted'}`
               }
             >
-              {link.label}
+              {link.short}
             </NavLink>
           ))}
         </div>

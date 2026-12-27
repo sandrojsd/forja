@@ -10,6 +10,7 @@ public interface IApplicationDbContext
     DbSet<Student> Students { get; }
     DbSet<Payment> Payments { get; }
     DbSet<Exercise> Exercises { get; }
+    DbSet<TenantExerciseOverride> TenantExerciseOverrides { get; }
     DbSet<WorkoutPlan> WorkoutPlans { get; }
     DbSet<WorkoutDay> WorkoutDays { get; }
     DbSet<WorkoutExercise> WorkoutExercises { get; }

@@ -10,13 +10,40 @@ const FRONT_REGIONS: { id: string; label: string; d: string }[] = [
   { id: 'Panturrilhas', label: 'Panturrilhas', d: 'M90 252 C100 250 108 250 112 254 C116 250 124 250 134 252 L132 300 C122 306 116 306 112 300 C108 306 102 306 92 300 Z' },
 ]
 
+/** Vista Costas: deltoides posteriores e panturrilhas com regiões próprias (além de Costas/Tríceps/etc.). */
 const BACK_REGIONS: { id: string; label: string; d: string }[] = [
-  { id: 'Ombros', label: 'Ombros', d: 'M70 78 C78 62 100 58 112 72 C124 58 146 62 154 78 L148 96 C136 88 118 86 112 92 C106 86 88 88 76 96 Z' },
-  { id: 'Costas', label: 'Costas', d: 'M78 96 C92 88 108 88 112 94 C116 88 132 88 146 96 L140 170 C126 178 116 178 112 172 C108 178 98 178 84 170 Z' },
-  { id: 'Tríceps', label: 'Tríceps', d: 'M58 100 C66 96 74 100 76 112 L70 150 C62 152 54 146 52 136 Z M146 112 C148 100 156 96 166 100 L172 136 C170 146 162 152 154 150 Z' },
-  { id: 'Glúteos', label: 'Glúteos', d: 'M88 168 C100 164 124 164 136 168 L134 198 C122 206 102 206 90 198 Z' },
-  { id: 'Posterior de Coxa', label: 'Posterior', d: 'M88 198 C100 194 112 194 112 200 C112 194 124 194 136 198 L134 258 C122 264 116 264 112 258 C108 264 102 264 90 258 Z' },
-  { id: 'Panturrilhas', label: 'Panturrilhas', d: 'M90 260 C100 258 108 258 112 262 C116 258 124 258 134 260 L132 300 C122 306 116 306 112 300 C108 306 102 306 92 300 Z' },
+  // Deltoides posteriores (acima/lateral às costas, sem cobrir o trapézio)
+  {
+    id: 'Ombros',
+    label: 'Ombros',
+    d: 'M62 82 C70 64 88 60 100 72 L96 98 C84 92 72 94 64 104 Z M124 72 C136 60 154 64 162 82 L160 104 C152 94 140 92 128 98 Z',
+  },
+  {
+    id: 'Costas',
+    label: 'Costas',
+    d: 'M86 98 C98 90 110 90 112 96 C114 90 126 90 138 98 L134 168 C124 176 116 176 112 170 C108 176 100 176 90 168 Z',
+  },
+  {
+    id: 'Tríceps',
+    label: 'Tríceps',
+    d: 'M54 104 C62 98 72 102 74 116 L68 154 C60 156 52 150 50 138 Z M150 116 C152 102 162 98 170 104 L174 138 C172 150 164 156 156 154 Z',
+  },
+  {
+    id: 'Glúteos',
+    label: 'Glúteos',
+    d: 'M88 168 C100 164 124 164 136 168 L134 198 C122 206 102 206 90 198 Z',
+  },
+  {
+    id: 'Posterior de Coxa',
+    label: 'Posterior',
+    d: 'M88 198 C100 194 112 194 112 200 C112 194 124 194 136 198 L134 252 C122 258 116 258 112 252 C108 258 102 258 90 252 Z',
+  },
+  // Panturrilhas posteriores (abaixo da coxa, clicáveis)
+  {
+    id: 'Panturrilhas',
+    label: 'Panturrilhas',
+    d: 'M90 254 C100 250 108 250 112 256 C116 250 124 250 134 254 L132 304 C122 310 116 310 112 304 C108 310 102 310 92 304 Z',
+  },
 ]
 
 export function BodyMapSvg({

@@ -29,6 +29,7 @@ var app = builder.Build();
 
 var mediaRoot = Path.Combine(app.Environment.ContentRootPath, "media");
 Directory.CreateDirectory(mediaRoot);
+Directory.CreateDirectory(Path.Combine(mediaRoot, "tenants"));
 Directory.CreateDirectory(Path.Combine(mediaRoot, "exercises"));
 
 if (app.Environment.IsDevelopment())

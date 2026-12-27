@@ -20,6 +20,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<Student> Students => Set<Student>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Exercise> Exercises => Set<Exercise>();
+    public DbSet<TenantExerciseOverride> TenantExerciseOverrides => Set<TenantExerciseOverride>();
     public DbSet<WorkoutPlan> WorkoutPlans => Set<WorkoutPlan>();
     public DbSet<WorkoutDay> WorkoutDays => Set<WorkoutDay>();
     public DbSet<WorkoutExercise> WorkoutExercises => Set<WorkoutExercise>();
@@ -43,6 +44,9 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
             !_tenantContext.TenantId.HasValue
             || e.TenantId == null
             || e.TenantId == _tenantContext.TenantId);
+
+        modelBuilder.Entity<TenantExerciseOverride>().HasQueryFilter(e =>
+            !_tenantContext.TenantId.HasValue || e.TenantId == _tenantContext.TenantId);
 
         modelBuilder.Entity<WorkoutPlan>().HasQueryFilter(e =>
             !_tenantContext.TenantId.HasValue || e.TenantId == _tenantContext.TenantId);

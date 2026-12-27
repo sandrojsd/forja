@@ -1,7 +1,6 @@
 using FluentAssertions;
 using Forja.Application.DTOs;
 using Forja.Application.Services;
-using Forja.Domain.Entities;
 using Forja.Domain.Enums;
 using Forja.Infrastructure.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +9,15 @@ namespace Forja.Tests;
 
 public class WorkoutServiceTests
 {
+    private static WorkoutService CreateWorkouts(
+        Forja.Infrastructure.Persistence.ApplicationDbContext db,
+        Forja.Infrastructure.Tenancy.TenantContext tenantContext) =>
+        new(db, tenantContext, new ExerciseService(db, tenantContext));
+
     [Fact]
     public async Task Assign_Active_Plan_And_Log_Set()
     {
-        var (db, tenantContext, hasher) = TestHelpers.CreateDb();
+        var (db, tenantContext, _) = TestHelpers.CreateDb();
         var tenant = TestHelpers.CreateTenant();
         tenant.TimeZoneId = "America/Porto_Velho";
         var student = TestHelpers.CreateStudent(tenant, "Ana Souza");
@@ -23,7 +27,7 @@ public class WorkoutServiceTests
         await db.SaveChangesAsync();
 
         tenantContext.Set(tenant.Id, Guid.NewGuid(), "Personal");
-        var workouts = new WorkoutService(db, tenantContext);
+        var workouts = CreateWorkouts(db, tenantContext);
         var exercise = await db.Exercises.FirstAsync(e => e.Name == "Supino reto com barra");
 
         var created = await workouts.CreatePlanAsync(new UpsertWorkoutPlanRequest(
@@ -66,6 +70,78 @@ public class WorkoutServiceTests
     }
 
     [Fact]
+    public async Task Editing_Existing_Plan_Adds_Removes_And_Reorders_Items()
+    {
+        var (db, tenantContext, _) = TestHelpers.CreateDb();
+        var tenant = TestHelpers.CreateTenant();
+        var student = TestHelpers.CreateStudent(tenant);
+        db.Tenants.Add(tenant);
+        db.Students.Add(student);
+        db.Exercises.AddRange(ExerciseCatalogSeeder.CreateGlobalCatalog());
+        await db.SaveChangesAsync();
+
+        tenantContext.Set(tenant.Id, Guid.NewGuid(), "Personal");
+        var workouts = CreateWorkouts(db, tenantContext);
+        var squat = await db.Exercises.FirstAsync(e => e.Name == "Agachamento livre");
+        var bench = await db.Exercises.FirstAsync(e => e.Name == "Supino reto com barra");
+        var row = await db.Exercises.FirstAsync(e => e.Name == "Remada curvada");
+
+        var created = await workouts.CreatePlanAsync(new UpsertWorkoutPlanRequest(
+            student.Id,
+            "ABC v1",
+            null,
+            true,
+            [
+                new UpsertWorkoutDayRequest("Dia A", 1, DayOfWeek.Monday,
+                [
+                    new UpsertWorkoutExerciseRequest(squat.Id, 1, 3, "10", null, 90, null),
+                    new UpsertWorkoutExerciseRequest(bench.Id, 2, 3, "12", null, 60, null)
+                ]),
+                new UpsertWorkoutDayRequest("Dia B", 2, DayOfWeek.Wednesday,
+                [
+                    new UpsertWorkoutExerciseRequest(row.Id, 1, 4, "8", null, 90, null)
+                ])
+            ]));
+
+        created.Days.Should().HaveCount(2);
+        created.Days[0].Exercises.Should().HaveCount(2);
+
+        var updated = await workouts.UpdatePlanAsync(created.Id, new UpsertWorkoutPlanRequest(
+            student.Id,
+            "ABC v2",
+            "Reordenado",
+            true,
+            [
+                new UpsertWorkoutDayRequest("Dia A — Peito", 1, DayOfWeek.Monday,
+                [
+                    new UpsertWorkoutExerciseRequest(bench.Id, 1, 4, "8-10", "Barra", 90, "Removido agachamento")
+                ]),
+                new UpsertWorkoutDayRequest("Dia B — Costas", 2, DayOfWeek.Wednesday,
+                [
+                    new UpsertWorkoutExerciseRequest(row.Id, 1, 3, "10", null, 75, null),
+                    new UpsertWorkoutExerciseRequest(squat.Id, 2, 3, "12", null, 90, null)
+                ]),
+                new UpsertWorkoutDayRequest("Dia C — Extra", 3, DayOfWeek.Friday,
+                [
+                    new UpsertWorkoutExerciseRequest(bench.Id, 1, 3, "15", null, 45, null)
+                ])
+            ]));
+
+        updated.Should().NotBeNull();
+        updated!.Title.Should().Be("ABC v2");
+        updated.Days.Should().HaveCount(3);
+        updated.Days[0].Exercises.Should().ContainSingle(e => e.ExerciseId == bench.Id && e.Order == 1);
+        updated.Days[0].Exercises.Should().NotContain(e => e.ExerciseId == squat.Id);
+        updated.Days[1].Exercises.Select(e => e.ExerciseId).Should().Equal(row.Id, squat.Id);
+        updated.Days[2].Name.Should().Be("Dia C — Extra");
+
+        var dayCount = await db.WorkoutDays.CountAsync(d => d.WorkoutPlanId == created.Id);
+        dayCount.Should().Be(3);
+        var exerciseCount = await db.WorkoutExercises.CountAsync(e => e.WorkoutDay.WorkoutPlanId == created.Id);
+        exerciseCount.Should().Be(4);
+    }
+
+    [Fact]
     public async Task Workout_Plans_Are_Isolated_By_Tenant()
     {
         var (db, tenantContext, _) = TestHelpers.CreateDb();
@@ -81,7 +157,7 @@ public class WorkoutServiceTests
         await db.SaveChangesAsync();
 
         tenantContext.Set(tenantA.Id, Guid.NewGuid(), "Personal");
-        var workoutsA = new WorkoutService(db, tenantContext);
+        var workoutsA = CreateWorkouts(db, tenantContext);
         await workoutsA.CreatePlanAsync(new UpsertWorkoutPlanRequest(
             studentA.Id,
             "Plano A",
@@ -95,7 +171,7 @@ public class WorkoutServiceTests
             ]));
 
         tenantContext.Set(tenantB.Id, Guid.NewGuid(), "Personal");
-        var workoutsB = new WorkoutService(db, tenantContext);
+        var workoutsB = CreateWorkouts(db, tenantContext);
         await workoutsB.CreatePlanAsync(new UpsertWorkoutPlanRequest(
             studentB.Id,
             "Plano B",
@@ -119,6 +195,74 @@ public class WorkoutServiceTests
     }
 
     [Fact]
+    public async Task Cross_Tenant_Plan_Create_For_Foreign_Student_Is_Rejected()
+    {
+        var (db, tenantContext, _) = TestHelpers.CreateDb();
+        var tenantA = TestHelpers.CreateTenant("Tenant A", "tenant-a");
+        var tenantB = TestHelpers.CreateTenant("Tenant B", "tenant-b");
+        var studentB = TestHelpers.CreateStudent(tenantB, "Aluno B");
+        var exercise = ExerciseCatalogSeeder.CreateGlobalCatalog().First();
+        db.Tenants.AddRange(tenantA, tenantB);
+        db.Students.Add(studentB);
+        db.Exercises.Add(exercise);
+        await db.SaveChangesAsync();
+
+        tenantContext.Set(tenantA.Id, Guid.NewGuid(), "Personal");
+        var workouts = CreateWorkouts(db, tenantContext);
+
+        var act = () => workouts.CreatePlanAsync(new UpsertWorkoutPlanRequest(
+            studentB.Id,
+            "Hack",
+            null,
+            true,
+            [
+                new UpsertWorkoutDayRequest("Dia", 1, null,
+                [
+                    new UpsertWorkoutExerciseRequest(exercise.Id, 1, 3, "10", null, null, null)
+                ])
+            ]));
+
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage("*Aluno não encontrado*");
+    }
+
+    [Fact]
+    public async Task Cross_Student_Set_Log_On_Another_Workout_Is_Forbidden()
+    {
+        var (db, tenantContext, _) = TestHelpers.CreateDb();
+        var tenant = TestHelpers.CreateTenant();
+        var studentA = TestHelpers.CreateStudent(tenant, "Aluno A");
+        var studentB = TestHelpers.CreateStudent(tenant, "Aluno B");
+        db.Tenants.Add(tenant);
+        db.Students.AddRange(studentA, studentB);
+        db.Exercises.AddRange(ExerciseCatalogSeeder.CreateGlobalCatalog());
+        await db.SaveChangesAsync();
+
+        tenantContext.Set(tenant.Id, Guid.NewGuid(), "Personal");
+        var workouts = CreateWorkouts(db, tenantContext);
+        var exercise = await db.Exercises.FirstAsync();
+
+        var planA = await workouts.CreatePlanAsync(new UpsertWorkoutPlanRequest(
+            studentA.Id,
+            "Plano A",
+            null,
+            true,
+            [
+                new UpsertWorkoutDayRequest("Dia", 1, null,
+                [
+                    new UpsertWorkoutExerciseRequest(exercise.Id, 1, 3, "10", null, null, null)
+                ])
+            ]));
+
+        var workoutExerciseId = planA.Days[0].Exercises[0].Id;
+
+        var act = () => workouts.LogSetAsync(
+            studentB.Id,
+            new LogSetRequest(exercise.Id, workoutExerciseId, 10, 20m, SetDifficulty.Moderado));
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [Fact]
     public async Task Set_Logs_Are_Isolated_By_Tenant()
     {
         var (db, tenantContext, _) = TestHelpers.CreateDb();
@@ -134,11 +278,11 @@ public class WorkoutServiceTests
         await db.SaveChangesAsync();
 
         tenantContext.Set(tenantA.Id, Guid.NewGuid(), "Student");
-        var workoutsA = new WorkoutService(db, tenantContext);
+        var workoutsA = CreateWorkouts(db, tenantContext);
         await workoutsA.LogSetAsync(studentA.Id, new LogSetRequest(exercise.Id, null, 10, 15m, SetDifficulty.Facil));
 
         tenantContext.Set(tenantB.Id, Guid.NewGuid(), "Student");
-        var workoutsB = new WorkoutService(db, tenantContext);
+        var workoutsB = CreateWorkouts(db, tenantContext);
         await workoutsB.LogSetAsync(studentB.Id, new LogSetRequest(exercise.Id, null, 8, 40m, SetDifficulty.Dificil));
 
         var historyB = await workoutsB.GetHistoryAsync(studentB.Id);
@@ -165,7 +309,7 @@ public class WorkoutServiceTests
         await db.SaveChangesAsync();
 
         tenantContext.Set(tenant.Id, Guid.NewGuid(), "Personal");
-        var workouts = new WorkoutService(db, tenantContext);
+        var workouts = CreateWorkouts(db, tenantContext);
         var day = new UpsertWorkoutDayRequest("Dia", 1, null,
         [
             new UpsertWorkoutExerciseRequest(exercise.Id, 1, 3, "10", null, null, null)

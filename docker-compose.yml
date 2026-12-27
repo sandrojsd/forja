@@ -37,7 +37,8 @@ services:
       Seed__PersonalPassword: ${SEED_PERSONAL_PASSWORD:-Forja@123}
       Seed__StudentPassword: ${SEED_STUDENT_PASSWORD:-Aluno@123}
     volumes:
-      - media_data:/app/media
+      # Persistência local de MP4s (sobrevive a restart; facilita import em lote)
+      - ./media:/app/media
     ports:
       - "${API_PORT:-5080}:8080"
 
@@ -55,4 +56,3 @@ services:
 
 volumes:
   postgres_data:
-  media_data:

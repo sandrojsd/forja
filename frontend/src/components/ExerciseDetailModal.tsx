@@ -38,7 +38,9 @@ export function ExerciseDetailModal({
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  const approved = exercise.videoStatus === 'Approved' && !!exercise.videoUrl
+  const hasVideo = !!exercise.videoUrl
+  const approved = exercise.videoStatus === 'Approved' && hasVideo
+  const showPlayer = hasVideo && (approved || exercise.videoStatus === 'InReview')
 
   const submit = async () => {
     setSaving(true)
@@ -99,12 +101,28 @@ export function ExerciseDetailModal({
             </div>
 
             {tab === 'video' ? (
-              approved ? (
+              showPlayer ? (
                 <div className="relative overflow-hidden rounded-2xl bg-ink">
-                  <video className="aspect-video w-full object-cover" src={mediaUrl(exercise.videoUrl)} autoPlay loop muted playsInline controls />
-                  <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-700 text-forge-700">
-                    Vídeo gerado por IA
-                  </span>
+                  <video
+                    key={exercise.videoUrl ?? exercise.id}
+                    className="aspect-video w-full object-contain"
+                    src={mediaUrl(exercise.videoUrl)}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    controls
+                    preload="auto"
+                  />
+                  {approved ? (
+                    <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-700 text-forge-700">
+                      Vídeo gerado por IA
+                    </span>
+                  ) : (
+                    <span className="absolute left-3 top-3 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-700 text-amber-800">
+                      Em revisão
+                    </span>
+                  )}
                 </div>
               ) : (
                 <div className="flex aspect-video flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-forge-50 px-4 text-center">
