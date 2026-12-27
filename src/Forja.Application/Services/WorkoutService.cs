@@ -10,17 +10,24 @@ public class WorkoutService
 {
     private readonly IApplicationDbContext _db;
     private readonly ITenantContext _tenantContext;
+    private readonly ExerciseService _exercises;
 
-    public WorkoutService(IApplicationDbContext db, ITenantContext tenantContext)
+    public WorkoutService(IApplicationDbContext db, ITenantContext tenantContext, ExerciseService exercises)
     {
         _db = db;
         _tenantContext = tenantContext;
+        _exercises = exercises;
     }
 
     public async Task<IReadOnlyList<WorkoutPlanSummaryDto>> ListPlansAsync(
         Guid? studentId = null,
         CancellationToken ct = default)
     {
+        if (studentId.HasValue)
+        {
+            await EnsureStudentAsync(studentId.Value, ct);
+        }
+
         var query = _db.WorkoutPlans
             .Include(p => p.Student)
             .Include(p => p.Days)
@@ -52,11 +59,13 @@ public class WorkoutService
     public async Task<WorkoutPlanDto?> GetPlanAsync(Guid id, CancellationToken ct = default)
     {
         var plan = await LoadPlanAsync(id, ct);
-        return plan is null ? null : ToDto(plan);
+        return plan is null ? null : await ToDtoAsync(plan, ct);
     }
 
     public async Task<WorkoutPlanDto?> GetActivePlanForStudentAsync(Guid studentId, CancellationToken ct = default)
     {
+        await EnsureStudentAsync(studentId, ct);
+
         var plan = await _db.WorkoutPlans
             .Include(p => p.Student)
             .Include(p => p.Days.OrderBy(d => d.Order))
@@ -66,14 +75,14 @@ public class WorkoutService
             .OrderByDescending(p => p.CreatedAt)
             .FirstOrDefaultAsync(ct);
 
-        return plan is null ? null : ToDto(plan);
+        return plan is null ? null : await ToDtoAsync(plan, ct);
     }
 
     public async Task<WorkoutPlanDto> CreatePlanAsync(UpsertWorkoutPlanRequest request, CancellationToken ct = default)
     {
         var tenantId = RequireTenantId();
         await EnsureStudentAsync(request.StudentId, ct);
-        ValidatePlan(request);
+        await ValidatePlanAsync(request, ct);
 
         if (request.IsActive)
         {
@@ -94,14 +103,14 @@ public class WorkoutService
         await _db.SaveChangesAsync(ct);
 
         var loaded = await LoadPlanAsync(plan.Id, ct) ?? plan;
-        return ToDto(loaded);
+        return await ToDtoAsync(loaded, ct);
     }
 
     public async Task<WorkoutPlanDto?> UpdatePlanAsync(Guid id, UpsertWorkoutPlanRequest request, CancellationToken ct = default)
     {
         var tenantId = RequireTenantId();
         await EnsureStudentAsync(request.StudentId, ct);
-        ValidatePlan(request);
+        await ValidatePlanAsync(request, ct);
 
         var plan = await _db.WorkoutPlans
             .Include(p => p.Days)
@@ -118,24 +127,52 @@ public class WorkoutService
             await DeactivateOtherPlansAsync(request.StudentId, exceptId: plan.Id, ct);
         }
 
+        // Replace children in two commits:
+        // 1) Remove tracked children WITHOUT Clear() (Clear severs required FKs on Npgsql)
+        // 2) Reset tracker, reload plan, apply new graph
+        foreach (var day in plan.Days.ToList())
+        {
+            _db.WorkoutExercises.RemoveRange(day.Exercises.ToList());
+            _db.WorkoutDays.Remove(day);
+        }
+
+        await _db.SaveChangesAsync(ct);
+
+        var trackedContext = _db as DbContext;
+        trackedContext?.ChangeTracker.Clear();
+
+        plan = await _db.WorkoutPlans.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (plan is null)
+        {
+            return null;
+        }
+
         plan.StudentId = request.StudentId;
         plan.Title = request.Title.Trim();
         plan.Description = TrimOrNull(request.Description);
         plan.IsActive = request.IsActive;
         plan.UpdatedAt = DateTime.UtcNow;
 
-        foreach (var day in plan.Days.ToList())
+        ApplyDays(plan, request.Days, tenantId);
+
+        // Navigating onto an already-tracked plan marks client-generated Guid children
+        // as Modified; force Added so PostgreSQL/InMemory insert the replacements.
+        if (trackedContext is not null)
         {
-            _db.WorkoutExercises.RemoveRange(day.Exercises);
-            _db.WorkoutDays.Remove(day);
+            foreach (var day in plan.Days)
+            {
+                trackedContext.Entry(day).State = EntityState.Added;
+                foreach (var exercise in day.Exercises)
+                {
+                    trackedContext.Entry(exercise).State = EntityState.Added;
+                }
+            }
         }
 
-        plan.Days.Clear();
-        ApplyDays(plan, request.Days, tenantId);
         await _db.SaveChangesAsync(ct);
 
         var loaded = await LoadPlanAsync(plan.Id, ct);
-        return loaded is null ? null : ToDto(loaded);
+        return loaded is null ? null : await ToDtoAsync(loaded, ct);
     }
 
     public async Task<bool> DeletePlanAsync(Guid id, CancellationToken ct = default)
@@ -181,10 +218,24 @@ public class WorkoutService
 
         if (request.WorkoutExerciseId.HasValue)
         {
-            var exists = await _db.WorkoutExercises.AnyAsync(e => e.Id == request.WorkoutExerciseId.Value, ct);
-            if (!exists)
+            var workoutExercise = await _db.WorkoutExercises
+                .Include(e => e.WorkoutDay)
+                .ThenInclude(d => d.WorkoutPlan)
+                .FirstOrDefaultAsync(e => e.Id == request.WorkoutExerciseId.Value, ct);
+
+            if (workoutExercise is null)
             {
                 throw new ArgumentException("Exercício do treino não encontrado.");
+            }
+
+            if (workoutExercise.WorkoutDay.WorkoutPlan.StudentId != studentId)
+            {
+                throw new UnauthorizedAccessException("Não é permitido registrar série no treino de outro aluno.");
+            }
+
+            if (workoutExercise.ExerciseId != request.ExerciseId)
+            {
+                throw new ArgumentException("Exercício do treino não corresponde ao exercício informado.");
             }
         }
 
@@ -203,11 +254,14 @@ public class WorkoutService
         _db.WorkoutSetLogs.Add(log);
         await _db.SaveChangesAsync(ct);
 
+        var ov = (await _exercises.LoadOverridesAsync([exercise.Id], ct)).GetValueOrDefault(exercise.Id);
+        var dto = ExerciseService.ToDto(exercise, ov);
+
         return new WorkoutSetLogDto(
             log.Id,
             log.ExerciseId,
-            exercise.Name,
-            exercise.MuscleGroup,
+            dto.Name,
+            dto.MuscleGroup,
             log.WorkoutExerciseId,
             log.Reps,
             log.WeightKg,
@@ -226,16 +280,22 @@ public class WorkoutService
             .Take(200)
             .ToListAsync(ct);
 
-        var logDtos = logs.Select(l => new WorkoutSetLogDto(
-            l.Id,
-            l.ExerciseId,
-            l.Exercise.Name,
-            l.Exercise.MuscleGroup,
-            l.WorkoutExerciseId,
-            l.Reps,
-            l.WeightKg,
-            l.Difficulty,
-            l.PerformedAt)).ToList();
+        var overrides = await _exercises.LoadOverridesAsync(logs.Select(l => l.ExerciseId), ct);
+
+        var logDtos = logs.Select(l =>
+        {
+            var dto = ExerciseService.ToDto(l.Exercise, overrides.GetValueOrDefault(l.ExerciseId));
+            return new WorkoutSetLogDto(
+                l.Id,
+                l.ExerciseId,
+                dto.Name,
+                dto.MuscleGroup,
+                l.WorkoutExerciseId,
+                l.Reps,
+                l.WeightKg,
+                l.Difficulty,
+                l.PerformedAt);
+        }).ToList();
 
         var progress = logs
             .GroupBy(l => l.ExerciseId)
@@ -243,10 +303,11 @@ public class WorkoutService
             {
                 var ordered = g.OrderByDescending(x => x.PerformedAt).ToList();
                 var first = ordered.First();
+                var dto = ExerciseService.ToDto(first.Exercise, overrides.GetValueOrDefault(g.Key));
                 return new ExerciseProgressDto(
                     g.Key,
-                    first.Exercise.Name,
-                    first.Exercise.MuscleGroup,
+                    dto.Name,
+                    dto.MuscleGroup,
                     g.Count(),
                     first.WeightKg,
                     g.Max(x => x.WeightKg),
@@ -321,7 +382,7 @@ public class WorkoutService
         }
     }
 
-    private static void ValidatePlan(UpsertWorkoutPlanRequest request)
+    private async Task ValidatePlanAsync(UpsertWorkoutPlanRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
         {
@@ -331,6 +392,13 @@ public class WorkoutService
         if (request.Days.Count == 0)
         {
             throw new ArgumentException("Inclua ao menos um dia de treino.");
+        }
+
+        var exerciseIds = request.Days.SelectMany(d => d.Exercises).Select(e => e.ExerciseId).Distinct().ToList();
+        var visibleCount = await _db.Exercises.CountAsync(e => exerciseIds.Contains(e.Id), ct);
+        if (visibleCount != exerciseIds.Count)
+        {
+            throw new ArgumentException("Um ou mais exercícios não pertencem ao seu catálogo.");
         }
 
         foreach (var day in request.Days)
@@ -360,8 +428,12 @@ public class WorkoutService
         }
     }
 
-    private static WorkoutPlanDto ToDto(WorkoutPlan plan) =>
-        new(
+    private async Task<WorkoutPlanDto> ToDtoAsync(WorkoutPlan plan, CancellationToken ct)
+    {
+        var exerciseIds = plan.Days.SelectMany(d => d.Exercises).Select(e => e.ExerciseId);
+        var overrides = await _exercises.LoadOverridesAsync(exerciseIds, ct);
+
+        return new WorkoutPlanDto(
             plan.Id,
             plan.StudentId,
             plan.Student.FullName,
@@ -378,26 +450,31 @@ public class WorkoutService
                     d.DayOfWeek,
                     d.Exercises
                         .OrderBy(e => e.Order)
-                        .Select(e => new WorkoutExerciseDto(
-                            e.Id,
-                            e.ExerciseId,
-                            e.Exercise.Name,
-                            e.Exercise.MuscleGroup,
-                            e.Exercise.SubMuscle,
-                            e.Exercise.BodySide,
-                            e.Exercise.Instructions,
-                            e.Exercise.Tips,
-                            e.Exercise.VideoUrl,
-                            e.Exercise.VideoStatus,
-                            e.Exercise.ThumbnailUrl,
-                            e.Order,
-                            e.Sets,
-                            e.Reps,
-                            e.LoadHint,
-                            e.RestSeconds,
-                            e.Notes))
+                        .Select(e =>
+                        {
+                            var dto = ExerciseService.ToDto(e.Exercise, overrides.GetValueOrDefault(e.ExerciseId));
+                            return new WorkoutExerciseDto(
+                                e.Id,
+                                e.ExerciseId,
+                                dto.Name,
+                                dto.MuscleGroup,
+                                dto.SubMuscle,
+                                dto.BodySide,
+                                dto.Instructions,
+                                dto.Tips,
+                                dto.VideoUrl,
+                                dto.VideoStatus,
+                                dto.ThumbnailUrl,
+                                e.Order,
+                                e.Sets,
+                                e.Reps,
+                                e.LoadHint,
+                                e.RestSeconds,
+                                e.Notes);
+                        })
                         .ToList()))
                 .ToList());
+    }
 
     private static string? TrimOrNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

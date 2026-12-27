@@ -51,7 +51,11 @@ public class WorkoutsController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return MapArgument(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
         }
     }
 
@@ -69,7 +73,11 @@ public class WorkoutsController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return MapArgument(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
         }
     }
 
@@ -124,7 +132,11 @@ public class WorkoutsController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return MapArgument(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
         }
     }
 
@@ -132,8 +144,15 @@ public class WorkoutsController : ControllerBase
     [Authorize(Roles = "Personal")]
     public async Task<ActionResult<WorkoutPlanDto>> GetStudentActivePlan(Guid studentId, CancellationToken ct)
     {
-        var plan = await _workouts.GetActivePlanForStudentAsync(studentId, ct);
-        return plan is null ? NotFound(new { message = "Nenhum treino ativo atribuído." }) : Ok(plan);
+        try
+        {
+            var plan = await _workouts.GetActivePlanForStudentAsync(studentId, ct);
+            return plan is null ? NotFound(new { message = "Nenhum treino ativo atribuído." }) : Ok(plan);
+        }
+        catch (ArgumentException ex)
+        {
+            return MapArgument(ex);
+        }
     }
 
     [HttpGet("students/{studentId:guid}/history")]
@@ -146,8 +165,18 @@ public class WorkoutsController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return MapArgument(ex);
         }
+    }
+
+    private ActionResult MapArgument(ArgumentException ex)
+    {
+        if (ex.Message.Contains("não encontrado", StringComparison.OrdinalIgnoreCase))
+        {
+            return NotFound(new { message = ex.Message });
+        }
+
+        return BadRequest(new { message = ex.Message });
     }
 
     private async Task<Guid?> ResolveStudentIdAsync(CancellationToken ct)
@@ -158,7 +187,7 @@ public class WorkoutsController : ControllerBase
         }
 
         var user = await _db.Users.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(u => u.Id == _tenantContext.UserId, ct);
+            .FirstOrDefaultAsync(u => u.Id == _tenantContext.UserId && u.TenantId == _tenantContext.TenantId, ct);
         return user?.StudentId;
     }
 }

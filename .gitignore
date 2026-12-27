@@ -26,6 +26,8 @@ yarn-error.log*
 .vscode/
 *.log
 
-## Media (Phase 3)
-media/
-**/media/
+## Media (Phase 3) — keep pasta versionada, ignore uploads
+/media/**
+!/media/.gitkeep
+src/**/media/
+frontend/**/media/

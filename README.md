@@ -1,8 +1,8 @@
 # Forja
 
-SaaS multi-tenant para personal trainers — Fase 2.
+SaaS multi-tenant para personal trainers — Fase 3.
 
-Gerencie alunos, mensalidades, aniversariantes, biblioteca de exercícios e treinos interativos com isolamento por tenant, autenticação JWT e portal do aluno (mapa muscular, treino do dia e histórico).
+Gerencie alunos, mensalidades, aniversariantes, biblioteca de exercícios, vídeos por tenant e treinos interativos com isolamento multi-tenant, autenticação JWT e portal do aluno (mapa muscular, treino do dia e histórico).
 
 ## Stack
 
@@ -19,11 +19,13 @@ src/
   Forja.Infrastructure/  EF Core, JWT, seed, tenancy
   Forja.Api/             Controllers HTTP + static /media
 frontend/                App React (personal + portal do aluno)
+scripts/                 Helpers de importação (vídeos)
 tests/Forja.Tests/       Isolamento multi-tenant, treinos, timezone, pagamentos
 ```
 
 Multi-tenancy: entidades com `TenantId` + Global Query Filters via `ITenantContext` (claims JWT).  
 Exercícios globais (`TenantId == null`) + customizados por tenant.  
+Vídeos/status do catálogo global ficam em `TenantExerciseOverride` (por tenant) — um studio não altera a mídia dos outros.  
 Datas de aniversário/atraso usam `Tenant.TimeZoneId` (padrão `America/Sao_Paulo`).
 
 ## Funcionalidades
@@ -34,9 +36,14 @@ Datas de aniversário/atraso usam `Tenant.TimeZoneId` (padrão `America/Sao_Paul
 3. **Controle de Pagamentos** — geração idempotente, marcar pago, lembrete WhatsApp
 
 ### Fase 2
-4. **Biblioteca de Exercícios** — catálogo global + custom, vídeos (`/media`), aprovação
+4. **Biblioteca de Exercícios** — catálogo global + custom
 5. **Montagem de Treinos** — planos com dias e exercícios atribuídos a alunos
-6. **Área do Aluno** — mapa muscular interativo, treino de hoje, registro de séries e histórico
+6. **Área do Aluno** — mapa muscular interativo (Frente/Costas com Ombros e Panturrilhas), treino de hoje, séries e histórico
+
+### Fase 3
+7. **Vídeos dos Exercícios** — painel da personal com filtro por grupo/status, preview, upload MP4 e aprovação **por tenant**
+8. **Playback do aluno** — `autoPlay muted loop playsInline controls` + badge Em revisão + Anatomia 3D
+9. **Import em lote** — script `scripts/import-tenant-videos.sh` + volume `./media`
 
 ## Credenciais demo (seed)
 
@@ -100,6 +107,31 @@ docker compose up -d --build
 # http://localhost:8080
 ```
 
+O Compose monta `./media` em `/app/media` na API para persistir uploads entre restarts. Nginx aceita uploads de até **100 MB** em `/api/`.
+
+### Importar vídeos em lote (piloto)
+
+Coloque arquivos nomeados pelo slug do exercício (pt-BR sem acento), por exemplo:
+
+```
+videos-pilot/
+  agachamento-livre.mp4
+  rosca-direta-com-barra.mp4
+  supino-reto-com-barra.mp4
+```
+
+```bash
+chmod +x scripts/import-tenant-videos.sh
+./scripts/import-tenant-videos.sh \
+  --api http://localhost:5080 \
+  --email laelia@forja.app \
+  --password 'Forja@123' \
+  --dir ./videos-pilot \
+  --approve
+```
+
+Os arquivos ficam em `/media/tenants/<tenantSlug>/exercises/<exerciseSlug>.mp4` (apenas para aquele tenant).
+
 ## Variáveis de ambiente
 
 | Variável | Descrição | Padrão |
@@ -112,4 +144,4 @@ docker compose up -d --build
 | `SEED_STUDENT_PASSWORD` | Senha do aluno demo | `Aluno@123` |
 | `API_PORT` / `WEB_PORT` | Portas publicadas | `5080` / `8080` |
 
-Volumes: `postgres_data`, `media_data` (vídeos de exercícios em `/app/media`).
+Volumes: `postgres_data` + bind mount `./media` (vídeos em `/app/media`).

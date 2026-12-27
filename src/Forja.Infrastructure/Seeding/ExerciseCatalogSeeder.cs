@@ -101,6 +101,9 @@ public static class ExerciseCatalogSeeder
             E("Elevação de panturrilha sentado", "Panturrilhas", "Sóleo", BodySide.Front,
                 "Sentado, eleve os calcanhares contra a resistência e desça com amplitude completa.",
                 "Mantenha a tensão no sóleo durante toda a série.", "Máquina sentada"),
+            E("Elevação de panturrilha unilateral", "Panturrilhas", "Gastrocnêmio", BodySide.Back,
+                "Em pé, eleve um calcanhar por vez até a contração máxima e desça alongando a panturrilha.",
+                "Use apoio leve para equilíbrio sem tirar a carga da panturrilha.", "Peso corporal ou haltere"),
 
             E("Puxada frontal", "Costas", "Grande dorsal", BodySide.Back,
                 "Puxe a barra em direção ao peito, retraindo as escápulas, e retorne controlando a subida.",

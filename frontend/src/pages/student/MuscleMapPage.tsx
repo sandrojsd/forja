@@ -6,6 +6,9 @@ import { EmptyState, Panel } from '../../components/ui'
 import { api } from '../../lib/api'
 import { SUB_MUSCLES, type BodySide, type Exercise } from '../../types'
 
+/** Grupos que aparecem nas duas vistas — filtramos só por muscleGroup (não por bodySide). */
+const SHARED_GROUPS = new Set(['Ombros', 'Panturrilhas'])
+
 export function MuscleMapPage() {
   const { user } = useAuth()
   const accent = user?.primaryColor || '#E85D04'
@@ -21,11 +24,11 @@ export function MuscleMapPage() {
     if (!user?.token) return
     setLoading(true)
     void api
-      .listExercises(user.token, { bodySide: side })
+      .listExercises(user.token)
       .then(setExercises)
       .catch((err) => setError(err instanceof Error ? err.message : 'Erro ao carregar'))
       .finally(() => setLoading(false))
-  }, [user?.token, side])
+  }, [user?.token])
 
   useEffect(() => {
     setSubFilter('Todas')
@@ -34,10 +37,11 @@ export function MuscleMapPage() {
   const filtered = useMemo(() => {
     return exercises.filter((e) => {
       if (selected && e.muscleGroup !== selected) return false
+      if (selected && !SHARED_GROUPS.has(selected) && e.bodySide !== side) return false
       if (subFilter !== 'Todas' && e.subMuscle !== subFilter) return false
       return true
     })
-  }, [exercises, selected, subFilter])
+  }, [exercises, selected, subFilter, side])
 
   const chips = selected ? ['Todas', ...(SUB_MUSCLES[selected] ?? [])] : ['Todas']
 

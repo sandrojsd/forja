@@ -15,5 +15,6 @@ public class Tenant : BaseEntity
     public ICollection<Student> Students { get; set; } = new List<Student>();
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
     public ICollection<Exercise> Exercises { get; set; } = new List<Exercise>();
+    public ICollection<TenantExerciseOverride> ExerciseOverrides { get; set; } = new List<TenantExerciseOverride>();
     public ICollection<WorkoutPlan> WorkoutPlans { get; set; } = new List<WorkoutPlan>();
 }

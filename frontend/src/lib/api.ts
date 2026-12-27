@@ -130,11 +130,15 @@ export const api = {
       token,
     ),
 
-  listExercises: (token: string, opts?: { muscleGroup?: string; bodySide?: BodySide | ''; search?: string }) => {
+  listExercises: (
+    token: string,
+    opts?: { muscleGroup?: string; bodySide?: BodySide | ''; search?: string; videoStatus?: VideoStatus | '' },
+  ) => {
     const params = new URLSearchParams()
     if (opts?.muscleGroup) params.set('muscleGroup', opts.muscleGroup)
     if (opts?.bodySide) params.set('bodySide', opts.bodySide)
     if (opts?.search) params.set('search', opts.search)
+    if (opts?.videoStatus) params.set('videoStatus', opts.videoStatus)
     const qs = params.toString()
     return request<Exercise[]>(`/api/exercises${qs ? `?${qs}` : ''}`, {}, token)
   },

@@ -1,6 +1,5 @@
 <Project>
   <PropertyGroup>
-    <!-- Advisories still flagged on the latest System.Security.Cryptography.* 10.0.1 from Microsoft. -->
-    <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn>
+    <!-- Keep Microsoft.* / Npgsql packages on patched 10.0.x; do not suppress NuGet audit advisories. -->
   </PropertyGroup>
 </Project>

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { Button, EmptyState, Field, Input, PageHeader, Panel, Select, StatusBadge, TextArea } from '../components/ui'
-import { api, mediaUrl } from '../lib/api'
+import { api } from '../lib/api'
 import { MUSCLE_GROUPS, SUB_MUSCLES, type BodySide, type Exercise, type VideoStatus } from '../types'
 
 const videoLabel: Record<VideoStatus, string> = {
-  Pending: 'Pendente',
+  Pending: 'Sem vídeo',
   InReview: 'Em revisão',
   Approved: 'Aprovado',
 }
@@ -29,7 +30,6 @@ export function ExercisesPage() {
     tips: '',
     defaultLoadHint: '',
   })
-  const [videoUrlDrafts, setVideoUrlDrafts] = useState<Record<string, string>>({})
 
   const load = async () => {
     if (!user?.token) return
@@ -42,7 +42,6 @@ export function ExercisesPage() {
         search: search || undefined,
       })
       setItems(data)
-      setVideoUrlDrafts(Object.fromEntries(data.map((e) => [e.id, e.videoUrl ?? ''])))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao carregar exercícios')
     } finally {
@@ -78,47 +77,6 @@ export function ExercisesPage() {
     }
   }
 
-  const saveVideoUrl = async (exercise: Exercise) => {
-    if (!user?.token) return
-    try {
-      await api.updateExerciseVideo(user.token, exercise.id, {
-        videoUrl: videoUrlDrafts[exercise.id] || null,
-        videoStatus: exercise.videoStatus === 'Approved' ? 'Approved' : 'InReview',
-        thumbnailUrl: exercise.thumbnailUrl,
-      })
-      setMessage(`Vídeo atualizado: ${exercise.name}`)
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao salvar vídeo')
-    }
-  }
-
-  const upload = async (exercise: Exercise, file: File) => {
-    if (!user?.token) return
-    try {
-      await api.uploadExerciseVideo(user.token, exercise.id, file)
-      setMessage(`Upload concluído: ${exercise.name}`)
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro no upload')
-    }
-  }
-
-  const approve = async (exercise: Exercise) => {
-    if (!user?.token) return
-    try {
-      await api.updateExerciseVideo(user.token, exercise.id, {
-        videoUrl: exercise.videoUrl,
-        videoStatus: 'Approved',
-        thumbnailUrl: exercise.thumbnailUrl,
-      })
-      setMessage(`Vídeo aprovado: ${exercise.name}`)
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao aprovar')
-    }
-  }
-
   const remove = async (exercise: Exercise) => {
     if (!user?.token || exercise.isGlobal) return
     if (!confirm(`Excluir exercício "${exercise.name}"?`)) return
@@ -134,10 +92,18 @@ export function ExercisesPage() {
   return (
     <div>
       <PageHeader
-        title="Vídeos / Exercícios"
-        subtitle="Catálogo global e exercícios customizados do seu studio."
+        title="Exercícios"
+        subtitle="Catálogo global compartilhado e exercícios customizados do seu studio."
         actions={
-          <Button onClick={() => setShowForm((v) => !v)}>{showForm ? 'Fechar' : 'Novo exercício'}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/app/videos"
+              className="inline-flex items-center justify-center rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-600 hover:bg-forge-50"
+            >
+              Vídeos dos Exercícios
+            </Link>
+            <Button onClick={() => setShowForm((v) => !v)}>{showForm ? 'Fechar' : 'Novo exercício'}</Button>
+          </div>
         }
       />
 
@@ -233,7 +199,7 @@ export function ExercisesPage() {
 
       <div className="space-y-3">
         {items.map((exercise) => (
-          <Panel key={exercise.id} className="space-y-3">
+          <Panel key={exercise.id} className="space-y-2">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 className="font-display text-lg font-700">{exercise.name}</h3>
@@ -243,51 +209,8 @@ export function ExercisesPage() {
                   {exercise.isGlobal ? ' · Global' : ' · Custom'}
                 </p>
               </div>
-              <StatusBadge status={videoLabel[exercise.videoStatus]} />
-            </div>
-
-            {exercise.videoUrl ? (
-              <video
-                className="max-h-48 w-full rounded-xl bg-ink/5 object-contain"
-                src={mediaUrl(exercise.videoUrl)}
-                controls
-                muted
-                playsInline
-              />
-            ) : null}
-
-            <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
-              <Field label="URL do vídeo">
-                <Input
-                  value={videoUrlDrafts[exercise.id] ?? ''}
-                  onChange={(e) => setVideoUrlDrafts((prev) => ({ ...prev, [exercise.id]: e.target.value }))}
-                  placeholder="/media/exercises/arquivo.mp4"
-                />
-              </Field>
-              <div className="flex items-end">
-                <Button variant="secondary" onClick={() => void saveVideoUrl(exercise)}>
-                  Salvar URL
-                </Button>
-              </div>
-              <div className="flex items-end">
-                <label className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-600 hover:bg-forge-50">
-                  Upload MP4
-                  <input
-                    type="file"
-                    accept="video/mp4,video/webm,video/quicktime"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (file) void upload(exercise, file)
-                      e.target.value = ''
-                    }}
-                  />
-                </label>
-              </div>
-              <div className="flex items-end gap-2">
-                {exercise.videoStatus !== 'Approved' ? (
-                  <Button onClick={() => void approve(exercise)}>Aprovar</Button>
-                ) : null}
+              <div className="flex items-center gap-2">
+                <StatusBadge status={videoLabel[exercise.videoStatus]} />
                 {!exercise.isGlobal ? (
                   <Button variant="danger" onClick={() => void remove(exercise)}>
                     Excluir
@@ -295,6 +218,7 @@ export function ExercisesPage() {
                 ) : null}
               </div>
             </div>
+            {exercise.instructions ? <p className="text-sm text-muted line-clamp-2">{exercise.instructions}</p> : null}
           </Panel>
         ))}
       </div>
