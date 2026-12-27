@@ -1,0 +1,31 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.swp
+.vs/
+TestResults/
+*.DotSettings.user
+
+## Node / frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-error.log*
+
+## Env / secrets
+.env
+.env.local
+*.pem
+
+## OS / IDE
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+## Media (Phase 3)
+media/
+**/media/
