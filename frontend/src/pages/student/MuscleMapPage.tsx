@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
+import { branding } from '../../lib/branding'
 import { BodyMapSvg } from '../../components/BodyMapSvg'
 import { ExerciseDetailModal, type ModalExercise } from '../../components/ExerciseDetailModal'
 import { EmptyState, Panel } from '../../components/ui'
@@ -11,7 +12,7 @@ const SHARED_GROUPS = new Set(['Ombros', 'Panturrilhas'])
 
 export function MuscleMapPage() {
   const { user } = useAuth()
-  const accent = user?.primaryColor || '#E85D04'
+  const accent = branding(user).accent
   const [side, setSide] = useState<BodySide>('Front')
   const [selected, setSelected] = useState<string | null>('Peito')
   const [subFilter, setSubFilter] = useState('Todas')

@@ -31,3 +31,6 @@ yarn-error.log*
 !/media/.gitkeep
 src/**/media/
 frontend/**/media/
+
+## Backups do banco (scripts/backup-db.sh)
+/backups/

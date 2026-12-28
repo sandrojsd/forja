@@ -42,7 +42,16 @@ app.UseCors("Frontend");
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(mediaRoot),
-    RequestPath = "/media"
+    RequestPath = "/media",
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers.XContentTypeOptions = "nosniff";
+        // Logos keep a fixed file name, so browsers must revalidate after a replacement.
+        if (ctx.File.Name.StartsWith("logo.", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    }
 });
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();

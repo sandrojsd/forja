@@ -46,8 +46,11 @@ export interface AuthUser {
   tenantId: string
   tenantName: string
   tenantSlug: string
+  brandName: string
   primaryColor: string
+  accentColor: string
   logoUrl?: string | null
+  whatsAppNumber?: string | null
   studentId?: string | null
 }
 
@@ -209,6 +212,58 @@ export interface ExerciseProgress {
 export interface WorkoutHistory {
   logs: WorkoutSetLog[]
   progress: ExerciseProgress[]
+}
+
+export interface ExerciseSessionProgress {
+  date: string
+  bestWeightKg: number
+  totalVolumeKg: number
+  totalSets: number
+  estimated1RmKg: number
+}
+
+export interface ExerciseProgressDetail {
+  exerciseId: string
+  exerciseName: string
+  muscleGroup: string
+  bestWeightKg?: number | null
+  bestEstimated1RmKg?: number | null
+  sessions: ExerciseSessionProgress[]
+}
+
+export interface TopProgressedExercise {
+  exerciseId: string
+  exerciseName: string
+  muscleGroup: string
+  latestWeightKg: number
+  bestWeightKg: number
+  totalSets: number
+  recentSessions: ExerciseSessionProgress[]
+}
+
+export interface StudentProgress {
+  studentId: string
+  studentName: string
+  sessionsLast7Days: number
+  sessionsLast30Days: number
+  lastWorkoutAt?: string | null
+  totalSets: number
+  topProgressedExercises: TopProgressedExercise[]
+}
+
+export interface UpdateTenantSettingsPayload {
+  brandName: string
+  accentColor: string
+  whatsAppNumber?: string | null
+  defaultMonthlyFee?: number | null
+  timeZoneId: string
+}
+
+export interface TenantSettings extends UpdateTenantSettingsPayload {
+  name: string
+  slug: string
+  logoUrl?: string | null
+  availableTimeZones: { id: string; label: string }[]
 }
 
 export interface UpsertExercisePayload {

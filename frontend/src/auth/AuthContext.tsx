@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from '../lib/api'
+import { branding, DEFAULT_ACCENT } from '../lib/branding'
 import type { AuthUser, Student } from '../types'
 
 const STORAGE_KEY = 'forja.auth'
@@ -56,8 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role: me.role,
       tenantName: me.tenantName,
       tenantSlug: me.tenantSlug,
+      brandName: me.brandName,
       primaryColor: me.primaryColor,
+      accentColor: me.accentColor,
       logoUrl: me.logoUrl,
+      whatsAppNumber: me.whatsAppNumber,
       studentId: me.studentId,
     }
     persist(next)
@@ -80,6 +84,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void boot()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    const themeColor = document.querySelector('meta[name="theme-color"]')
+    const previousTitle = document.title
+    const previousColor = themeColor?.getAttribute('content') ?? DEFAULT_ACCENT
+    if (!user) return
+    const { accent, brandName } = branding(user)
+    document.title = brandName
+    themeColor?.setAttribute('content', accent)
+    return () => {
+      document.title = previousTitle
+      themeColor?.setAttribute('content', previousColor)
+    }
+  }, [user])
 
   const value = useMemo<AuthState>(
     () => ({

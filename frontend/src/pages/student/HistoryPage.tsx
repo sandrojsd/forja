@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
+import { branding } from '../../lib/branding'
+import { PrBadge, Sparkline, WeightBar } from '../../components/progress'
 import { EmptyState, Panel } from '../../components/ui'
 import { api } from '../../lib/api'
-import type { WorkoutHistory } from '../../types'
+import { formatKg, formatSets } from '../../lib/format'
+import type { ExerciseProgressDetail, WorkoutHistory } from '../../types'
+
+const SPARKLINE_LIMIT = 5
 
 function formatWhen(iso: string) {
   return new Date(iso).toLocaleString('pt-BR', {
@@ -22,17 +27,32 @@ const difficultyLabel: Record<string, string> = {
 
 export function HistoryPage() {
   const { user } = useAuth()
-  const accent = user?.primaryColor || '#E85D04'
+  const accent = branding(user).accent
   const [history, setHistory] = useState<WorkoutHistory | null>(null)
+  const [details, setDetails] = useState<Record<string, ExerciseProgressDetail>>({})
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (!user?.token) return
+    const token = user.token
     setLoading(true)
     void api
-      .myWorkoutHistory(user.token)
-      .then(setHistory)
+      .myWorkoutHistory(token)
+      .then((data) => {
+        setHistory(data)
+        const top = data.progress
+          .filter((p) => p.maxWeightKg)
+          .sort((a, b) => b.totalSets - a.totalSets)
+          .slice(0, SPARKLINE_LIMIT)
+        for (const p of top) {
+          // Sparklines are an extra: a failed request leaves the row with its bar only.
+          void api
+            .studentExerciseProgress(token, p.exerciseId)
+            .then((detail) => setDetails((prev) => ({ ...prev, [p.exerciseId]: detail })))
+            .catch(() => undefined)
+        }
+      })
       .catch((err) => setError(err instanceof Error ? err.message : 'Erro ao carregar histórico'))
       .finally(() => setLoading(false))
   }, [user?.token])
@@ -65,20 +85,36 @@ export function HistoryPage() {
         <Panel>
           <h2 className="font-display text-lg font-700">Progressão de carga</h2>
           <div className="mt-3 space-y-2">
-            {history.progress.map((p) => (
-              <div key={p.exerciseId} className="flex items-center justify-between gap-3 border-b border-line/70 py-2 last:border-0">
-                <div>
-                  <p className="text-sm font-700">{p.exerciseName}</p>
-                  <p className="text-xs text-muted">{p.muscleGroup} · {p.totalSets} séries</p>
+            {history.progress.map((p) => {
+              const detail = details[p.exerciseId]
+              // History only covers recent logs, so the per-exercise record wins when loaded.
+              const best = detail?.bestWeightKg ?? p.maxWeightKg ?? 0
+              const last = p.lastWeightKg ?? 0
+              return (
+                <div key={p.exerciseId} className="space-y-2 border-b border-line/70 py-3 last:border-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-700">{p.exerciseName}</p>
+                      <p className="text-xs text-muted">{p.muscleGroup} · {formatSets(p.totalSets)}</p>
+                    </div>
+                    {detail ? (
+                      <Sparkline
+                        className="h-8 w-20 shrink-0 sm:w-32"
+                        color={accent}
+                        values={detail.sessions.slice(-12).map((s) => s.bestWeightKg)}
+                      />
+                    ) : null}
+                  </div>
+                  <WeightBar value={last} max={best} color={accent} />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-muted">
+                      última {formatKg(last)} · máx {formatKg(best)}
+                    </p>
+                    {best > 0 ? <PrBadge weightKg={best} estimated1RmKg={detail?.bestEstimated1RmKg} /> : null}
+                  </div>
                 </div>
-                <div className="text-right text-sm">
-                  <p className="font-700" style={{ color: accent }}>
-                    máx {p.maxWeightKg ?? 0} kg
-                  </p>
-                  <p className="text-xs text-muted">última {p.lastWeightKg ?? 0} kg</p>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </Panel>
       ) : null}
@@ -96,7 +132,7 @@ export function HistoryPage() {
                 <div>
                   <p className="font-700">{log.exerciseName}</p>
                   <p className="text-xs text-muted">
-                    {log.reps} reps · {log.weightKg} kg · {difficultyLabel[log.difficulty] ?? log.difficulty}
+                    {log.reps} reps · {formatKg(log.weightKg)} · {difficultyLabel[log.difficulty] ?? log.difficulty}
                   </p>
                 </div>
                 <p className="text-xs text-muted">{formatWhen(log.performedAt)}</p>

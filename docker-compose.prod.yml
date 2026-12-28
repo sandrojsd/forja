@@ -1,0 +1,119 @@
+# Produção: Caddy (HTTPS automático) → web + api → postgres.
+# Uso: docker compose -f docker-compose.prod.yml up -d --build
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    # O Caddy serve "localhost" em HTTPS com CA própria e redireciona :80 → :443.
+    # Para manter HTTP puro no ambiente local, DOMAIN vazio/localhost vira ":80".
+    command:
+      - /bin/sh
+      - -c
+      - |
+        case "$$DOMAIN" in
+          ""|localhost) export SITE_ADDRESS=":80" ;;
+          *) export SITE_ADDRESS="$$DOMAIN" ;;
+        esac
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados e conta ACME; não apague, para evitar o rate limit do Let's Encrypt
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-forja}
+      POSTGRES_USER: ${POSTGRES_USER:-forja}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-forja} -d ${POSTGRES_DB:-forja}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - database
+
+  api:
+    build:
+      context: .
+      dockerfile: src/Forja.Api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-forja};Username=${POSTGRES_USER:-forja};Password=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      Jwt__Secret: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      Jwt__Issuer: ${JWT_ISSUER:-Forja}
+      Jwt__Audience: ${JWT_AUDIENCE:-Forja}
+      Jwt__ExpirationHours: ${JWT_EXPIRATION_HOURS:-12}
+      # Origem pública derivada de DOMAIN; CORS_ORIGIN permite uma origem adicional
+      Cors__Origins__0: https://${DOMAIN:-localhost}
+      Cors__Origins__1: ${CORS_ORIGIN:-http://localhost}
+      Seed__DemoData: ${SEED_DEMO_DATA:-false}
+      Seed__PersonalEmail: ${SEED_PERSONAL_EMAIL:-laelia@forja.app}
+      Seed__PersonalPassword: ${SEED_PERSONAL_PASSWORD:-Forja@123}
+      Seed__StudentPassword: ${SEED_STUDENT_PASSWORD:-Aluno@123}
+    volumes:
+      - ./media:/app/media
+    healthcheck:
+      # A imagem aspnet não traz curl/wget; usa o /dev/tcp do bash
+      test:
+        - CMD
+        - bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\r\nHost:localhost\r\n\r\n' >&3 && grep -q '200 OK' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    networks:
+      - edge
+      - database
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""
+    restart: unless-stopped
+    depends_on:
+      - api
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - edge
+
+networks:
+  edge:
+  # Sem acesso externo: só a API alcança o banco
+  database:
+    internal: true
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

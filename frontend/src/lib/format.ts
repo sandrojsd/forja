@@ -10,6 +10,20 @@ export function formatDate(iso: string) {
   return dateFmt.format(new Date(y, m - 1, d))
 }
 
+export function formatKg(value: number) {
+  return `${value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg`
+}
+
+export function formatSets(count: number) {
+  return count === 1 ? '1 série' : `${count} séries`
+}
+
+export function whatsAppUrl(phone: string, message: string) {
+  const digits = phone.replace(/\D/g, '')
+  const normalized = digits.startsWith('55') && digits.length >= 12 ? digits : `55${digits.replace(/^0+/, '')}`
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`
+}
+
 export function monthName(month: number) {
   return new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date(2026, month - 1, 1))
 }

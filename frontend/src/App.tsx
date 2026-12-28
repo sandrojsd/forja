@@ -9,6 +9,7 @@ import { ExerciseVideosPage } from './pages/ExerciseVideosPage'
 import { LoginPage } from './pages/LoginPage'
 import { PaymentsPage } from './pages/PaymentsPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { StudentsPage } from './pages/StudentsPage'
 import { WorkoutsPage } from './pages/WorkoutsPage'
 import { HistoryPage } from './pages/student/HistoryPage'
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="exercicios" element={<ExercisesPage />} />
           <Route path="videos" element={<ExerciseVideosPage />} />
           <Route path="treinos" element={<WorkoutsPage />} />
+          <Route path="configuracoes" element={<SettingsPage />} />
         </Route>
 
         <Route

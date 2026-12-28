@@ -44,11 +44,13 @@ public class AuthService
             slug = $"{slug}-{Guid.NewGuid().ToString("N")[..6]}";
         }
 
+        var tenantName = request.TenantName.Trim();
         var tenant = new Tenant
         {
-            Name = request.TenantName.Trim(),
+            Name = tenantName,
             Slug = slug,
-            PrimaryColor = string.IsNullOrWhiteSpace(request.PrimaryColor) ? "#E85D04" : request.PrimaryColor.Trim(),
+            BrandName = tenantName,
+            AccentColor = ColorHelper.NormalizeHexColor(request.PrimaryColor),
             TimeZoneId = TenantTimeHelper.DefaultTimeZoneId,
             IsActive = true
         };
@@ -121,8 +123,11 @@ public class AuthService
             user.TenantId,
             user.Tenant.Name,
             user.Tenant.Slug,
-            user.Tenant.PrimaryColor,
+            user.Tenant.EffectiveBrandName,
+            user.Tenant.AccentColor,
+            user.Tenant.AccentColor,
             user.Tenant.LogoUrl,
+            user.Tenant.WhatsAppNumber,
             user.StudentId,
             studentDto);
     }
@@ -137,8 +142,11 @@ public class AuthService
             tenant.Id,
             tenant.Name,
             tenant.Slug,
-            tenant.PrimaryColor,
+            tenant.EffectiveBrandName,
+            tenant.AccentColor,
+            tenant.AccentColor,
             tenant.LogoUrl,
+            tenant.WhatsAppNumber,
             user.StudentId);
 
     private static string Slugify(string value)

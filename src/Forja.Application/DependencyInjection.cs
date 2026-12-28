@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddScoped<DashboardService>();
         services.AddScoped<ExerciseService>();
         services.AddScoped<WorkoutService>();
+        services.AddScoped<TenantSettingsService>();
         return services;
     }
 }

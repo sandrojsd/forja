@@ -1,4 +1,5 @@
 using Forja.Application.Abstractions;
+using Forja.Application.Common;
 using Forja.Application.DTOs;
 using Forja.Domain.Entities;
 using Forja.Domain.Enums;
@@ -318,6 +319,134 @@ public class WorkoutService
 
         return new WorkoutHistoryResponse(logDtos, progress);
     }
+
+    public async Task<ExerciseProgressDetailDto?> GetExerciseProgressAsync(
+        Guid studentId,
+        Guid exerciseId,
+        CancellationToken ct = default)
+    {
+        var tenantId = RequireTenantId();
+        await RequireTenantStudentAsync(tenantId, studentId, ct);
+
+        var exercise = await _db.Exercises.FirstOrDefaultAsync(
+            e => e.Id == exerciseId && (e.TenantId == null || e.TenantId == tenantId), ct);
+        if (exercise is null)
+        {
+            return null;
+        }
+
+        var timeZoneId = await GetTenantTimeZoneAsync(tenantId, ct);
+
+        var logs = await _db.WorkoutSetLogs
+            .AsNoTracking()
+            .Where(l => l.TenantId == tenantId && l.StudentId == studentId && l.ExerciseId == exerciseId)
+            .ToListAsync(ct);
+
+        var sessions = BuildSessions(logs, timeZoneId);
+
+        var ov = (await _exercises.LoadOverridesAsync([exercise.Id], ct)).GetValueOrDefault(exercise.Id);
+        var dto = ExerciseService.ToDto(exercise, ov);
+
+        decimal? bestWeightKg = sessions.Count == 0 ? null : sessions.Max(s => s.BestWeightKg);
+        decimal? best1RmKg = sessions.Count == 0 ? null : sessions.Max(s => s.Estimated1RmKg);
+
+        return new ExerciseProgressDetailDto(
+            exercise.Id,
+            dto.Name,
+            dto.MuscleGroup,
+            bestWeightKg,
+            best1RmKg,
+            sessions);
+    }
+
+    public async Task<StudentProgressSummaryDto> GetStudentProgressSummaryAsync(
+        Guid studentId,
+        CancellationToken ct = default)
+    {
+        var tenantId = RequireTenantId();
+        var student = await RequireTenantStudentAsync(tenantId, studentId, ct);
+        var timeZoneId = await GetTenantTimeZoneAsync(tenantId, ct);
+        var today = TenantTimeHelper.TodayInTimeZone(timeZoneId);
+
+        var logs = await _db.WorkoutSetLogs
+            .AsNoTracking()
+            .Include(l => l.Exercise)
+            .Where(l => l.TenantId == tenantId && l.StudentId == studentId)
+            .ToListAsync(ct);
+
+        var sessionDates = logs
+            .Select(l => DateOnly.FromDateTime(TenantTimeHelper.UtcNowToLocal(timeZoneId, l.PerformedAt)))
+            .Distinct()
+            .ToList();
+
+        var sessionsLast7 = sessionDates.Count(d => d >= today.AddDays(-6) && d <= today);
+        var sessionsLast30 = sessionDates.Count(d => d >= today.AddDays(-29) && d <= today);
+        var lastWorkoutAt = logs.Count == 0 ? (DateTime?)null : logs.Max(l => l.PerformedAt);
+
+        var overrides = await _exercises.LoadOverridesAsync(logs.Select(l => l.ExerciseId).Distinct(), ct);
+
+        // Maior ganho de carga entre a primeira sessão e o recorde.
+        var top = logs
+            .GroupBy(l => l.ExerciseId)
+            .Select(g =>
+            {
+                var sessions = BuildSessions(g, timeZoneId);
+                var latest = sessions[^1];
+                var best = sessions.Max(s => s.BestWeightKg);
+                var dto = ExerciseService.ToDto(g.First().Exercise, overrides.GetValueOrDefault(g.Key));
+                return new
+                {
+                    Dto = new TopProgressedExerciseDto(
+                        g.Key,
+                        dto.Name,
+                        dto.MuscleGroup,
+                        latest.BestWeightKg,
+                        best,
+                        g.Count(),
+                        sessions.TakeLast(8).ToList()),
+                    Gain = best - sessions[0].BestWeightKg,
+                    LastDate = latest.Date
+                };
+            })
+            .OrderByDescending(x => x.Gain)
+            .ThenByDescending(x => x.LastDate)
+            .ThenByDescending(x => x.Dto.TotalSets)
+            .Take(8)
+            .Select(x => x.Dto)
+            .ToList();
+
+        return new StudentProgressSummaryDto(
+            student.Id,
+            student.FullName,
+            sessionsLast7,
+            sessionsLast30,
+            lastWorkoutAt,
+            logs.Count,
+            top);
+    }
+
+    private static List<ExerciseSessionProgressDto> BuildSessions(IEnumerable<WorkoutSetLog> logs, string timeZoneId) =>
+        logs
+            .GroupBy(l => DateOnly.FromDateTime(TenantTimeHelper.UtcNowToLocal(timeZoneId, l.PerformedAt)))
+            .OrderBy(g => g.Key)
+            .Select(g => new ExerciseSessionProgressDto(
+                g.Key,
+                g.Max(x => x.WeightKg),
+                g.Sum(x => x.WeightKg * x.Reps),
+                g.Count(),
+                g.Max(x => StrengthHelper.EstimateOneRepMax(x.WeightKg, x.Reps))))
+            .ToList();
+
+    private async Task<Student> RequireTenantStudentAsync(Guid tenantId, Guid studentId, CancellationToken ct) =>
+        await _db.Students.AsNoTracking().FirstOrDefaultAsync(s => s.Id == studentId && s.TenantId == tenantId, ct)
+        ?? throw new ArgumentException("Aluno não encontrado.");
+
+    private async Task<string> GetTenantTimeZoneAsync(Guid tenantId, CancellationToken ct) =>
+        await _db.Tenants.IgnoreQueryFilters()
+            .Where(t => t.Id == tenantId)
+            .Select(t => t.TimeZoneId)
+            .FirstOrDefaultAsync(ct)
+        ?? TenantTimeHelper.DefaultTimeZoneId;
 
     private async Task<WorkoutPlan?> LoadPlanAsync(Guid id, CancellationToken ct) =>
         await _db.WorkoutPlans

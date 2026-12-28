@@ -21,8 +21,11 @@ public record AuthResponse(
     Guid TenantId,
     string TenantName,
     string TenantSlug,
+    string BrandName,
     string PrimaryColor,
+    string AccentColor,
     string? LogoUrl,
+    string? WhatsAppNumber,
     Guid? StudentId);
 
 public record MeResponse(
@@ -33,7 +36,10 @@ public record MeResponse(
     Guid TenantId,
     string TenantName,
     string TenantSlug,
+    string BrandName,
     string PrimaryColor,
+    string AccentColor,
     string? LogoUrl,
+    string? WhatsAppNumber,
     Guid? StudentId,
     StudentDto? Student);

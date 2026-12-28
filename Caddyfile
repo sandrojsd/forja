@@ -1,0 +1,33 @@
+# Proxy reverso de produção (docker-compose.prod.yml).
+#
+# SITE_ADDRESS é derivado de DOMAIN pelo serviço caddy no compose:
+#   DOMAIN=localhost (ou vazio)  → ":80", HTTP puro
+#   DOMAIN=app.seudominio.com.br → HTTPS automático (Let's Encrypt) e
+#                                  redirecionamento de HTTP para HTTPS
+#
+# Para HTTPS, o DNS do domínio deve apontar para o servidor e as portas
+# 80 e 443 precisam estar abertas.
+{$SITE_ADDRESS::80} {
+	encode gzip
+
+	# Uploads de vídeo: mesmo limite da API (100 MB)
+	request_body {
+		max_size 100MB
+	}
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle /media/* {
+		reverse_proxy api:8080
+	}
+
+	handle /health {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		reverse_proxy web:80
+	}
+}

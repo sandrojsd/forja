@@ -1,7 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
+import { PrBadge, Sparkline } from './progress'
+import { RestTimer } from './RestTimer'
 import { Button, Field, Input, Select } from './ui'
-import { mediaUrl } from '../lib/api'
-import type { SetDifficulty, VideoStatus } from '../types'
+import { api, mediaUrl } from '../lib/api'
+import { formatDate, formatKg, formatSets } from '../lib/format'
+import { useRestTimer } from '../lib/useRestTimer'
+import type { ExerciseProgressDetail, SetDifficulty, VideoStatus } from '../types'
+
+const AUTO_REST_KEY = 'forja.restAutoStart'
 
 export type ModalExercise = {
   id: string
@@ -17,6 +24,7 @@ export type ModalExercise = {
   sets?: number
   reps?: string
   workoutExerciseId?: string | null
+  restSeconds?: number | null
 }
 
 export function ExerciseDetailModal({
@@ -37,6 +45,45 @@ export function ExerciseDetailModal({
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const { user } = useAuth()
+  const [progress, setProgress] = useState<ExerciseProgressDetail | null>(null)
+  const [progressError, setProgressError] = useState('')
+  const [autoRest, setAutoRest] = useState(() => localStorage.getItem(AUTO_REST_KEY) !== 'false')
+  const restTimer = useRestTimer(exercise.restSeconds || 60)
+
+  const [logCount, setLogCount] = useState(0)
+
+  useEffect(() => {
+    if (!user?.token) return
+    // Drops a slow response that would overwrite the one requested after a newer set.
+    let stale = false
+    void api
+      .studentExerciseProgress(user.token, exercise.exerciseId)
+      .then((data) => {
+        if (stale) return
+        setProgress(data)
+        setProgressError('')
+      })
+      .catch((err) => {
+        if (!stale) setProgressError(err instanceof Error ? err.message : 'Não foi possível carregar a evolução')
+      })
+    return () => {
+      stale = true
+    }
+  }, [user?.token, exercise.exerciseId, logCount])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const toggleAutoRest = (value: boolean) => {
+    setAutoRest(value)
+    localStorage.setItem(AUTO_REST_KEY, String(value))
+  }
 
   const hasVideo = !!exercise.videoUrl
   const approved = exercise.videoStatus === 'Approved' && hasVideo
@@ -53,6 +100,8 @@ export function ExerciseDetailModal({
         difficulty,
       })
       setMessage('Série registrada!')
+      if (autoRest) restTimer.restart()
+      setLogCount((n) => n + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível registrar')
     } finally {
@@ -63,6 +112,9 @@ export function ExerciseDetailModal({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={exercise.name}
         className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-3xl bg-white shadow-xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -184,6 +236,36 @@ export function ExerciseDetailModal({
               <Button className="w-full !bg-forge-600 hover:!bg-forge-700" disabled={saving} onClick={() => void submit()}>
                 {saving ? 'Salvando…' : 'Registrar série'}
               </Button>
+            </section>
+
+            <RestTimer timer={restTimer} accent={accent} autoStart={autoRest} onAutoStartChange={toggleAutoRest} />
+
+            <section className="space-y-2">
+              <h3 className="font-display text-lg font-700">Sua evolução</h3>
+              {progressError ? <p className="text-sm text-muted">{progressError}</p> : null}
+              {!progress && !progressError ? <p className="text-sm text-muted">Carregando…</p> : null}
+              {progress && progress.sessions.length === 0 ? (
+                <p className="text-sm text-muted">Registre a primeira série para acompanhar sua evolução.</p>
+              ) : null}
+              {progress && progress.sessions.length > 0 ? (
+                <>
+                  {progress.bestWeightKg ? (
+                    <PrBadge weightKg={progress.bestWeightKg} estimated1RmKg={progress.bestEstimated1RmKg} />
+                  ) : null}
+                  <Sparkline
+                    className="h-14 w-full"
+                    color={accent}
+                    values={progress.sessions.slice(-12).map((s) => s.bestWeightKg)}
+                  />
+                  <p className="text-xs text-muted">
+                    {progress.sessions.length === 1 ? '1 sessão' : `${progress.sessions.length} sessões`} · última em{' '}
+                    {formatDate(progress.sessions[progress.sessions.length - 1].date)}:{' '}
+                    {formatKg(progress.sessions[progress.sessions.length - 1].bestWeightKg)} ·{' '}
+                    {formatSets(progress.sessions[progress.sessions.length - 1].totalSets)} · volume{' '}
+                    {formatKg(progress.sessions[progress.sessions.length - 1].totalVolumeKg)}
+                  </p>
+                </>
+              ) : null}
             </section>
           </div>
         </div>
