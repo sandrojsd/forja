@@ -1,4 +1,5 @@
 using Forja.Application.Abstractions;
+using Forja.Application.Common;
 using Forja.Application.DTOs;
 using Forja.Domain.Common;
 using Forja.Domain.Entities;
@@ -49,6 +50,10 @@ public class ExerciseService
             .OrderBy(e => e.MuscleGroup)
             .ThenBy(e => e.Name)
             .ToListAsync(ct);
+
+        items = items
+            .Where(e => !RetiredCatalogExercises.IsRetiredGlobal(e.TenantId, e.Name))
+            .ToList();
 
         var overrides = await LoadOverridesAsync(items.Select(e => e.Id), ct);
         var dtos = items.Select(e => ToDto(e, overrides.GetValueOrDefault(e.Id))).ToList();

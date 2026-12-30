@@ -10,7 +10,8 @@ public static class ExerciseCatalogSeeder
 {
     /// <summary>
     /// Insere apenas os exercícios globais ainda ausentes (comparação por slug),
-    /// sem duplicar nem alterar os já existentes. Retorna a quantidade inserida.
+    /// sem duplicar nem alterar os já existentes. Em seguida retira do catálogo
+    /// os itens descontinuados que não estejam em uso. Retorna a quantidade inserida.
     /// </summary>
     public static async Task<int> EnsureGlobalCatalogAsync(ApplicationDbContext db, CancellationToken ct = default)
     {
@@ -24,14 +25,67 @@ public static class ExerciseCatalogSeeder
             .Where(e => known.Add(SlugHelper.ToSlug(e.Name)))
             .ToList();
 
-        if (missing.Count == 0)
+        var inserted = 0;
+        if (missing.Count > 0)
+        {
+            db.Exercises.AddRange(missing);
+            await db.SaveChangesAsync(ct);
+            inserted = missing.Count;
+        }
+
+        await RetireRemovedGlobalExercisesAsync(db, ct);
+        return inserted;
+    }
+
+    /// <summary>
+    /// Remove exercícios globais descontinuados quando nenhum treino ou registro
+    /// de série os referencia. Se houver uso, a linha permanece para não quebrar
+    /// planos e histórico já gravados. Overrides de vídeo sem uso são apagados
+    /// junto com o exercício.
+    /// </summary>
+    public static async Task<int> RetireRemovedGlobalExercisesAsync(
+        ApplicationDbContext db,
+        CancellationToken ct = default)
+    {
+        var globals = await db.Exercises.IgnoreQueryFilters()
+            .Where(e => e.TenantId == null)
+            .ToListAsync(ct);
+
+        var candidates = globals
+            .Where(e => RetiredCatalogExercises.IsRetiredGlobal(e.TenantId, e.Name))
+            .ToList();
+
+        if (candidates.Count == 0)
         {
             return 0;
         }
 
-        db.Exercises.AddRange(missing);
+        var candidateIds = candidates.Select(e => e.Id).ToList();
+        var referencedIds = await db.WorkoutExercises.IgnoreQueryFilters()
+            .Where(w => candidateIds.Contains(w.ExerciseId))
+            .Select(w => w.ExerciseId)
+            .Union(db.WorkoutSetLogs.IgnoreQueryFilters()
+                .Where(l => candidateIds.Contains(l.ExerciseId))
+                .Select(l => l.ExerciseId))
+            .Distinct()
+            .ToListAsync(ct);
+
+        var referenced = referencedIds.ToHashSet();
+        var removable = candidates.Where(e => !referenced.Contains(e.Id)).ToList();
+        if (removable.Count == 0)
+        {
+            return 0;
+        }
+
+        var removableIds = removable.Select(e => e.Id).ToList();
+        var overrides = await db.TenantExerciseOverrides.IgnoreQueryFilters()
+            .Where(o => removableIds.Contains(o.ExerciseId))
+            .ToListAsync(ct);
+
+        db.TenantExerciseOverrides.RemoveRange(overrides);
+        db.Exercises.RemoveRange(removable);
         await db.SaveChangesAsync(ct);
-        return missing.Count;
+        return removable.Count;
     }
 
     public static IReadOnlyList<Exercise> CreateGlobalCatalog()
@@ -103,9 +157,6 @@ public static class ExerciseCatalogSeeder
                 "Mantenha os punhos neutros e flexione os cotovelos sem abrir os cotovelos para fora.",
                 "Ótimo para braquial e antebraço.", "Halteres moderados"),
 
-            E("Rosca de punho", "Antebraços", "Flexores", BodySide.Front,
-                "Sentado, antebraços apoiados, flexione apenas os punhos elevando a barra ou haltere.",
-                "Use amplitude completa e carga baixa.", "Barra leve"),
             E("Extensão de punho", "Antebraços", "Extensores", BodySide.Front,
                 "Com as palmas para baixo, estenda os punhos contra a resistência e retorne com controle.",
                 "Movimento curto e controlado evita dor no cotovelo.", "Halter leve"),
@@ -136,9 +187,6 @@ public static class ExerciseCatalogSeeder
             E("Elevação de panturrilha sentado", "Panturrilhas", "Sóleo", BodySide.Front,
                 "Sentado, eleve os calcanhares contra a resistência e desça com amplitude completa.",
                 "Mantenha a tensão no sóleo durante toda a série.", "Máquina sentada"),
-            E("Elevação de panturrilha unilateral", "Panturrilhas", "Gastrocnêmio", BodySide.Back,
-                "Em pé, eleve um calcanhar por vez até a contração máxima e desça alongando a panturrilha.",
-                "Use apoio leve para equilíbrio sem tirar a carga da panturrilha.", "Peso corporal ou haltere"),
 
             E("Puxada frontal", "Costas", "Grande dorsal", BodySide.Back,
                 "Puxe a barra em direção ao peito, retraindo as escápulas, e retorne controlando a subida.",

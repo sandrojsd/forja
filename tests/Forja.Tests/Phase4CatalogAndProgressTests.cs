@@ -35,10 +35,12 @@ public class Phase4CatalogAndProgressTests
     public void Catalog_Includes_New_Dumbbell_Exercises()
     {
         var catalog = ExerciseCatalogSeeder.CreateGlobalCatalog();
+        catalog.Should().HaveCount(33);
         catalog.Should().ContainSingle(e => e.Name == "Rosca direta com halteres" && e.MuscleGroup == "Bíceps");
         catalog.Should().ContainSingle(e => e.Name == "Supino reto com halteres" && e.MuscleGroup == "Peito");
         catalog.Select(e => SlugHelper.ToSlug(e.Name)).Should().OnlyHaveUniqueItems()
-            .And.Contain(["rosca-direta-com-halteres", "supino-reto-com-halteres"]);
+            .And.Contain(["rosca-direta-com-halteres", "supino-reto-com-halteres"])
+            .And.NotContain(["rosca-de-punho", "elevacao-de-panturrilha-unilateral"]);
     }
 
     [Fact]
@@ -70,6 +72,119 @@ public class Phase4CatalogAndProgressTests
 
         (await ExerciseCatalogSeeder.EnsureGlobalCatalogAsync(db)).Should().Be(total);
         (await ExerciseCatalogSeeder.EnsureGlobalCatalogAsync(db)).Should().Be(0);
+        total.Should().Be(33);
+    }
+
+    [Fact]
+    public async Task Seed_Removes_Retired_Exercises_When_Unreferenced()
+    {
+        var (db, _, _) = TestHelpers.CreateDb();
+        db.Exercises.AddRange(ExerciseCatalogSeeder.CreateGlobalCatalog());
+        var wrist = new Exercise
+        {
+            TenantId = null,
+            Name = "Rosca de punho",
+            MuscleGroup = "Antebraços",
+            BodySide = BodySide.Front
+        };
+        var calf = new Exercise
+        {
+            TenantId = null,
+            Name = "Elevação de panturrilha unilateral",
+            MuscleGroup = "Panturrilhas",
+            BodySide = BodySide.Back
+        };
+        db.Exercises.AddRange(wrist, calf);
+        var tenant = TestHelpers.CreateTenant();
+        db.Tenants.Add(tenant);
+        db.TenantExerciseOverrides.Add(new TenantExerciseOverride
+        {
+            TenantId = tenant.Id,
+            ExerciseId = wrist.Id,
+            VideoUrl = "/media/tenants/tenant-a/exercises/rosca-de-punho.mp4",
+            VideoStatus = VideoStatus.Approved
+        });
+        await db.SaveChangesAsync();
+
+        (await ExerciseCatalogSeeder.EnsureGlobalCatalogAsync(db)).Should().Be(0);
+
+        var names = await db.Exercises.IgnoreQueryFilters()
+            .Where(e => e.TenantId == null)
+            .Select(e => e.Name)
+            .ToListAsync();
+        names.Should().HaveCount(33);
+        names.Should().NotContain(["Rosca de punho", "Elevação de panturrilha unilateral"]);
+        (await db.TenantExerciseOverrides.IgnoreQueryFilters().CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Seed_Keeps_Retired_Exercise_When_Referenced_By_Workout_Or_History()
+    {
+        var (db, _, _) = TestHelpers.CreateDb();
+        db.Exercises.AddRange(ExerciseCatalogSeeder.CreateGlobalCatalog());
+        var wrist = new Exercise
+        {
+            TenantId = null,
+            Name = "Rosca de punho",
+            MuscleGroup = "Antebraços",
+            BodySide = BodySide.Front
+        };
+        var calf = new Exercise
+        {
+            TenantId = null,
+            Name = "Elevação de panturrilha unilateral",
+            MuscleGroup = "Panturrilhas",
+            BodySide = BodySide.Back
+        };
+        db.Exercises.AddRange(wrist, calf);
+
+        var tenant = TestHelpers.CreateTenant();
+        var student = TestHelpers.CreateStudent(tenant);
+        var plan = new WorkoutPlan
+        {
+            TenantId = tenant.Id,
+            StudentId = student.Id,
+            Title = "Plano existente",
+            IsActive = true
+        };
+        var day = new WorkoutDay
+        {
+            TenantId = tenant.Id,
+            WorkoutPlanId = plan.Id,
+            Name = "A",
+            Order = 1
+        };
+        db.Tenants.Add(tenant);
+        db.Students.Add(student);
+        db.WorkoutPlans.Add(plan);
+        db.WorkoutDays.Add(day);
+        db.WorkoutExercises.Add(new WorkoutExercise
+        {
+            TenantId = tenant.Id,
+            WorkoutDayId = day.Id,
+            ExerciseId = wrist.Id,
+            Order = 1,
+            Sets = 3,
+            Reps = "12"
+        });
+        db.WorkoutSetLogs.Add(new WorkoutSetLog
+        {
+            TenantId = tenant.Id,
+            StudentId = student.Id,
+            ExerciseId = calf.Id,
+            Reps = 12,
+            WeightKg = 20m
+        });
+        await db.SaveChangesAsync();
+
+        (await ExerciseCatalogSeeder.EnsureGlobalCatalogAsync(db)).Should().Be(0);
+
+        var remaining = await db.Exercises.IgnoreQueryFilters()
+            .Where(e => e.TenantId == null)
+            .Select(e => e.Name)
+            .ToListAsync();
+        remaining.Should().Contain(["Rosca de punho", "Elevação de panturrilha unilateral"]);
+        remaining.Should().HaveCount(35);
     }
 
     [Fact]
