@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Syne", sans-serif;
-  --font-sans: "Manrope", sans-serif;
+  --font-display: "Roboto Variable", "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Roboto Variable", "Roboto", ui-sans-serif, system-ui, sans-serif;
   --font-weight-600: 600;
   --font-weight-700: 700;
   --font-weight-800: 800;
@@ -31,9 +31,13 @@ body,
   min-height: 100%;
 }
 
+html,
+body {
+  font-family: var(--font-sans);
+}
+
 body {
   margin: 0;
-  font-family: var(--font-sans);
   color: var(--color-ink);
   background:
     radial-gradient(1200px 500px at 10% -10%, rgba(232, 93, 4, 0.12), transparent 55%),
