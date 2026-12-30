@@ -12,12 +12,6 @@ public static class RetiredCatalogExercises
         "elevacao-de-panturrilha-unilateral"
     };
 
-    public static readonly IReadOnlyList<string> Names =
-    [
-        "Rosca de punho",
-        "Elevação de panturrilha unilateral"
-    ];
-
     public static bool IsRetiredGlobal(Guid? tenantId, string name) =>
         tenantId is null && Slugs.Contains(SlugHelper.ToSlug(name));
 }
