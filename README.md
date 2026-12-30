@@ -90,7 +90,7 @@ dotnet run
 # mídia: http://localhost:5080/media/...
 ```
 
-Migrations e (se `Seed:DemoData=true`) seed rodam no startup. O catálogo global de exercícios é seedado independentemente do demo.
+Migrations e (se `Seed:DemoData=true`) seed rodam no startup. O catálogo global de exercícios é seedado independentemente do demo. Itens retirados do catálogo built-in são apagados no startup quando nenhum treino ou histórico os referencia; se já estiverem em uso, a linha permanece para não quebrar planos existentes, mas some da biblioteca.
 
 ### Frontend
 

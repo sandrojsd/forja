@@ -158,6 +158,17 @@ public static class DemoDataSeeder
         {
             logger.LogInformation("Catálogo global de exercícios atualizado: +{Count} itens.", added);
         }
+
+        var remainingRetired = await db.Exercises.IgnoreQueryFilters()
+            .Where(e => e.TenantId == null)
+            .ToListAsync();
+        var kept = remainingRetired.Count(e => RetiredCatalogExercises.IsRetiredGlobal(e.TenantId, e.Name));
+        if (kept > 0)
+        {
+            logger.LogInformation(
+                "Exercícios globais descontinuados mantidos por uso em treinos ou histórico: {Count}.",
+                kept);
+        }
     }
 
     private static async Task EnsureDemoWorkoutAsync(ApplicationDbContext db, string tenantSlug, ILogger logger)

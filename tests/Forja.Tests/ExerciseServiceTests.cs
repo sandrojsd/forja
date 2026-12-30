@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Forja.Application.DTOs;
 using Forja.Application.Services;
+using Forja.Domain.Entities;
 using Forja.Domain.Enums;
 using Forja.Infrastructure.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -45,12 +46,48 @@ public class ExerciseServiceTests
     public async Task Catalog_Covers_Major_Muscle_Groups()
     {
         var catalog = ExerciseCatalogSeeder.CreateGlobalCatalog();
-        catalog.Should().HaveCountGreaterThanOrEqualTo(25);
+        catalog.Should().HaveCount(33);
         catalog.Select(e => e.MuscleGroup).Distinct().Should().HaveCountGreaterThanOrEqualTo(10);
         catalog.Should().Contain(e => e.BodySide == BodySide.Front);
         catalog.Should().Contain(e => e.BodySide == BodySide.Back);
-        catalog.Should().Contain(e => e.MuscleGroup == "Panturrilhas" && e.BodySide == BodySide.Back);
+        catalog.Should().Contain(e => e.MuscleGroup == "Panturrilhas");
+        catalog.Should().Contain(e => e.MuscleGroup == "Antebraços");
+        catalog.Should().NotContain(e => e.Name == "Rosca de punho");
+        catalog.Should().NotContain(e => e.Name == "Elevação de panturrilha unilateral");
         catalog.Should().OnlyContain(e => e.VideoStatus == VideoStatus.InReview);
+    }
+
+    [Fact]
+    public async Task Retired_Global_Exercises_Are_Hidden_From_Catalog_List()
+    {
+        var (db, tenantContext, _) = TestHelpers.CreateDb();
+        var tenant = TestHelpers.CreateTenant();
+        db.Tenants.Add(tenant);
+        db.Exercises.AddRange(ExerciseCatalogSeeder.CreateGlobalCatalog());
+        db.Exercises.Add(new Exercise
+        {
+            TenantId = null,
+            Name = "Rosca de punho",
+            MuscleGroup = "Antebraços",
+            SubMuscle = "Flexores",
+            BodySide = BodySide.Front
+        });
+        db.Exercises.Add(new Exercise
+        {
+            TenantId = tenant.Id,
+            Name = "Rosca de punho",
+            MuscleGroup = "Antebraços",
+            SubMuscle = "Flexores",
+            BodySide = BodySide.Front
+        });
+        await db.SaveChangesAsync();
+
+        tenantContext.Set(tenant.Id, Guid.NewGuid(), "Personal");
+        var list = await new ExerciseService(db, tenantContext).ListAsync();
+
+        list.Should().NotContain(e => e.IsGlobal && e.Name == "Rosca de punho");
+        list.Should().ContainSingle(e => !e.IsGlobal && e.Name == "Rosca de punho");
+        list.Where(e => e.IsGlobal).Should().HaveCount(33);
     }
 
     [Fact]
